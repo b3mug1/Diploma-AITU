@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { TechnicianDashboard } from './TechnicianDashboard';
 import { listAll, request } from './api';
 
-vi.mock('./api', () => ({ listAll: vi.fn(), request: vi.fn() }));
+vi.mock('./api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 
 const techUser = { id: 20, username: 'tech1', role: 'technician' };
 

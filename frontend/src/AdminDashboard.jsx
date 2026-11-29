@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { listAll, request } from './api';
+import { importCsv, listAll, request } from './api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from './DashboardShell';
 
 const tabs = [
@@ -11,7 +11,37 @@ const tabs = [
 ];
 
 const roleNames = { admin: 'Администратор', student: 'Студент', technician: 'Техник' };
+const lockerBlocks = ['C1', 'C2', 'C3'];
+const lockerFloors = [1, 2, 3];
+const lockerTypes = [
+  { value: 'small_single_key', label: 'Малый, личный, ключ' },
+  { value: 'medium_shared_key', label: 'Средний, общий, ключ (до 2 студентов)' },
+  { value: 'medium_shared_pin', label: 'Средний, общий, PIN (до 2 студентов)' },
+  { value: 'large_single_pin', label: 'Большой, личный, PIN' },
+];
+const lockerTypeNames = Object.fromEntries(lockerTypes.map((item) => [item.value, item.label]));
+const importColumns = {
+  students: 'student_code, full_name',
+  lockers: 'locker_number, location (необязательно), block, floor, locker_type (три последние — только вместе)',
+};
 const initialData = { lockers: [], students: [], assignments: [], repairs: [], users: [] };
+
+function readFileText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Не удалось прочитать CSV-файл.'));
+    reader.readAsText(file, 'utf-8');
+  });
+}
+
+function lockerLocation(location, block, floor, lockerType) {
+  const parts = [location || 'Расположение не указано'];
+  if (block) parts.push(`Корпус ${block}`);
+  if (floor) parts.push(`${floor} этаж`);
+  if (lockerType) parts.push(lockerTypeNames[lockerType] || lockerType);
+  return parts.join(' · ');
+}
 
 export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [tab, setTab] = useState('lockers');
@@ -23,6 +53,14 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [search, setSearch] = useState('');
   const [lockerFilter, setLockerFilter] = useState('');
   const [dialog, setDialog] = useState(null);
+  const [importErrors, setImportErrors] = useState(null);
+
+  function openDialog(next) {
+    setImportErrors(null);
+    setError('');
+    setNotice('');
+    setDialog(next);
+  }
 
   async function load() {
     setLoading(true);
@@ -63,17 +101,73 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     }
   }
 
+  function buildLocker(values, editing = false) {
+    const body = {
+      locker_number: values.locker_number.trim(),
+      location: values.location.trim() || null,
+    };
+    const details = [values.block, values.floor, values.locker_type];
+    const hasDetails = details.some(Boolean);
+    if (hasDetails && !details.every(Boolean)) {
+      setError('Корпус, этаж и тип шкафчика указываются вместе.');
+      return null;
+    }
+    if (hasDetails) {
+      body.block = values.block;
+      body.floor = Number(values.floor);
+      body.locker_type = values.locker_type;
+    } else if (editing) {
+      body.block = null;
+      body.floor = null;
+      body.locker_type = null;
+    }
+    return body;
+  }
+
+  async function submitImport(entity, file) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    setImportErrors(null);
+    try {
+      const csv = await readFileText(file);
+      const result = await importCsv(entity, csv);
+      setDialog(null);
+      const refreshed = await load();
+      setNotice(`Импортировано записей: ${result?.created ?? 0}.${refreshed ? '' : ' Список не обновился — нажмите «Обновить».'}`);
+    } catch (e) {
+      setImportErrors(Array.isArray(e.detail?.errors) ? e.detail.errors : null);
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitDialog(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     if (dialog === 'lockers') {
-      values.locker_number = values.locker_number.trim();
-      values.location = values.location.trim() || null;
-      await save('/lockers', values);
+      const body = buildLocker(values);
+      if (body) await save('/lockers', body);
     } else if (dialog === 'students') {
       values.student_code = values.student_code.trim();
       values.full_name = values.full_name.trim();
       await save('/students', values);
+    } else if (dialog?.type === 'edit-locker') {
+      const body = buildLocker(values, true);
+      if (body) await save(`/lockers/${dialog.locker.id}`, body, 'PATCH');
+    } else if (dialog?.type === 'edit-student') {
+      await save(`/students/${dialog.student.id}`, {
+        full_name: values.full_name.trim(),
+        student_code: values.student_code.trim(),
+      }, 'PATCH');
+    } else if (dialog?.type === 'import-csv') {
+      const file = event.currentTarget.elements?.file?.files?.[0] ?? values.file;
+      if (!file || !file.size) {
+        setError('Выберите CSV-файл.');
+        return;
+      }
+      await submitImport(dialog.entity, file);
     } else if (dialog === 'assignments') {
       await save('/assignments', { student_id: Number(values.student_id), locker_id: Number(values.locker_id) });
     } else if (dialog === 'users') {
@@ -145,7 +239,8 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           <div><h2>{title}</h2><p>Данные обновляются из защищённого API.</p></div>
           <div className="head-actions">
             <button className="secondary" disabled={loading || busy} onClick={load}>↻ Обновить</button>
-            {createLabel[tab] && <button disabled={loading || busy} onClick={() => setDialog(tab)}>+ {createLabel[tab]}</button>}
+            {createLabel[tab] && <button disabled={loading || busy} onClick={() => openDialog(tab)}>+ {createLabel[tab]}</button>}
+            {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>Импорт CSV</button>}
           </div>
         </div>
         <div className="toolbar">
@@ -154,11 +249,11 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           <span className="count">{rows.length} записей</span>
         </div>
         <div className="table-wrap">
-          {tab === 'lockers' && <table><thead><tr><th>Шкафчик</th><th>Расположение</th><th>Статус</th><th>Изменить статус</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{item.location || 'Не указано'}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={`Статус ${item.locker_number}`} value={item.status} disabled={busy || loading || activeAssignments.some((a) => a.locker_id === item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select></td></tr>)}
+          {tab === 'lockers' && <table><thead><tr><th>Шкафчик</th><th>Расположение</th><th>Статус</th><th>Изменить статус</th><th>Действия</th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={`Статус ${item.locker_number}`} value={item.status} disabled={busy || loading || activeAssignments.some((a) => a.locker_id === item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>Изменить</button></td></tr>)}
           </tbody></table>}
-          {tab === 'students' && <table><thead><tr><th>Студент</th><th>Код</th><th>Активные шкафчики</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{activeAssignments.filter((a) => a.student_id === item.id).length}</td></tr>)}
+          {tab === 'students' && <table><thead><tr><th>Студент</th><th>Код</th><th>Активные шкафчики</th><th>Действия</th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{activeAssignments.filter((a) => a.student_id === item.id).length}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>Изменить</button></td></tr>)}
           </tbody></table>}
           {tab === 'assignments' && <table><thead><tr><th>Шкафчик</th><th>Студент</th><th>Дата начала</th><th>Состояние</th><th></th></tr></thead><tbody>
             {rows.map((item) => <tr key={item.id}><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? 'Завершено' : 'Активно'}</span></td><td>{!item.ended_at && <button className="text-button" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>Завершить</button>}</td></tr>)}
@@ -175,16 +270,31 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
 
       {dialog && <AdminDialog
         dialog={dialog} data={data} user={user} availableLockers={availableLockers}
-        activeTechnicians={activeTechnicians} busy={busy} error={error} onClose={() => setDialog(null)} onSubmit={submitDialog}
+        activeTechnicians={activeTechnicians} busy={busy} error={error} importErrors={importErrors}
+        onClose={() => setDialog(null)} onSubmit={submitDialog}
       />}
     </DashboardShell>
   );
 }
 
-function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, busy, error, onClose, onSubmit }) {
+function LockerFields({ locker = {} }) {
+  return <>
+    <label>Номер шкафчика<input name="locker_number" required maxLength={64} defaultValue={locker.locker_number || ''} placeholder="Например, A-101" /></label>
+    <label>Расположение<input name="location" maxLength={200} defaultValue={locker.location || ''} placeholder="Корпус A, 1 этаж" /></label>
+    <label>Корпус<select name="block" defaultValue={locker.block || ''}><option value="">Не указан</option>{lockerBlocks.map((block) => <option key={block} value={block}>{block}</option>)}</select></label>
+    <label>Этаж<select name="floor" defaultValue={locker.floor ?? ''}><option value="">Не указан</option>{lockerFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}</select></label>
+    <label>Тип шкафчика<select name="locker_type" defaultValue={locker.locker_type || ''}><option value="">Не указан</option>{lockerTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
+    <p className="form-hint">Корпус, этаж и тип указываются вместе либо не указываются вовсе. Общие шкафчики вмещают до двух студентов.</p>
+  </>;
+}
+
+function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, busy, error, importErrors, onClose, onSubmit }) {
   const [role, setRole] = useState('student');
   const isRepair = typeof dialog === 'object';
   let title = { lockers: 'Новый шкафчик', students: 'Новый студент', assignments: 'Назначить шкафчик', users: 'Создать учётную запись' }[dialog];
+  if (dialog?.type === 'edit-locker') title = `Изменить шкафчик: ${dialog.locker.locker_number}`;
+  if (dialog?.type === 'edit-student') title = `Изменить студента: ${dialog.student.full_name}`;
+  if (dialog?.type === 'import-csv') title = dialog.entity === 'students' ? 'Импорт студентов из CSV' : 'Импорт шкафчиков из CSV';
   if (dialog?.type === 'assign-repair') title = `Назначить технику · заявка #${dialog.repair.id}`;
   if (dialog?.type === 'cancel-repair') title = `Закрыть заявку #${dialog.repair.id}`;
   if (dialog?.type === 'reset-password') title = `Сбросить пароль: ${dialog.account.username}`;
@@ -195,14 +305,24 @@ function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, 
         <div className="modal-head"><h2 id="dialog-title">{title}</h2><button type="button" className="secondary close-button" aria-label="Закрыть" onClick={onClose}>×</button></div>
         <form onSubmit={onSubmit}>
           {error && <p className="alert" role="alert">{error}</p>}
-          {dialog === 'lockers' && <><label>Номер шкафчика<input name="locker_number" required maxLength={64} placeholder="Например, A-101" /></label><label>Расположение<input name="location" maxLength={200} placeholder="Корпус A, 1 этаж" /></label></>}
+          {dialog === 'lockers' && <LockerFields />}
+          {dialog?.type === 'edit-locker' && <LockerFields locker={dialog.locker} />}
           {dialog === 'students' && <><label>ФИО студента<input name="full_name" required maxLength={200} /></label><label>Код студента<input name="student_code" required maxLength={64} /></label></>}
+          {dialog?.type === 'edit-student' && <><label>ФИО студента<input name="full_name" required maxLength={200} defaultValue={dialog.student.full_name} /></label><label>Код студента<input name="student_code" required maxLength={64} defaultValue={dialog.student.student_code} /></label></>}
           {dialog === 'assignments' && <><label>Студент<select name="student_id" required defaultValue=""><option value="" disabled>Выберите студента</option>{data.students.map((item) => <option key={item.id} value={item.id}>{item.full_name} · {item.student_code}</option>)}</select></label><label>Свободный шкафчик<select name="locker_id" required defaultValue=""><option value="" disabled>Выберите шкафчик</option>{availableLockers.map((item) => <option key={item.id} value={item.id}>{item.locker_number} · {item.location || 'Расположение не указано'}</option>)}</select></label>{(!data.students.length || !availableLockers.length) && <p className="form-hint">Для назначения нужен студент и свободный шкафчик.</p>}</>}
           {dialog === 'users' && <><label>Имя пользователя<input name="username" required minLength={1} maxLength={64} pattern="[A-Za-z0-9_.-]+" /></label><label>Пароль<input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /><small className="form-hint">Минимум 12 символов.</small></label><label>Роль<select name="role" value={role} onChange={(e) => setRole(e.target.value)}><option value="student">Студент</option><option value="technician">Техник</option><option value="admin">Администратор</option></select></label>{role === 'student' && <label>Связать со студентом<select name="student_id" required defaultValue=""><option value="" disabled>Выберите запись студента</option>{data.students.filter((student) => !data.users.some((account) => account.student_id === student.id)).map((student) => <option key={student.id} value={student.id}>{student.full_name} · {student.student_code}</option>)}</select></label>}</>}
           {dialog?.type === 'assign-repair' && <label>Техник<select name="technician_id" required defaultValue={dialog.repair.technician_id || ''}><option value="" disabled>Выберите техника</option>{activeTechnicians.map((item) => <option key={item.id} value={item.id}>{item.username}</option>)}</select></label>}
           {dialog?.type === 'cancel-repair' && <><p className="form-hint">Укажите причину закрытия заявки.</p><label>Причина<textarea name="resolution" required minLength={3} maxLength={2000} rows={4} /></label></>}
           {dialog?.type === 'reset-password' && <><p className="form-hint">Все действующие сеансы пользователя завершатся.</p><label>Новый пароль<input name="new_password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label><label>Повторите пароль<input name="confirm_password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label></>}
-          {dialog === 'assignments' && (!data.students.length || !availableLockers.length) ? <button className="submit" disabled>Нет данных для назначения</button> : <button className="submit" disabled={busy || (isRepair && dialog.type === 'assign-repair' && !activeTechnicians.length)}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>}
+          {dialog?.type === 'import-csv' && <>
+            <p className="form-hint">UTF-8, не более 1 МБ и 1000 строк. Колонки: {importColumns[dialog.entity]}. Импорт только создаёт записи: при любой ошибке не сохраняется ни одна строка.</p>
+            <label>CSV-файл<input name="file" type="file" accept=".csv,text/csv" /></label>
+            {importErrors?.length > 0 && <div className="import-errors">
+              <table><caption>Ошибки импорта</caption><thead><tr><th>Строка</th><th>Поле</th><th>Ошибка</th></tr></thead>
+                <tbody>{importErrors.map((item, index) => <tr key={`${item.row}-${item.field}-${index}`}><td>{item.row}</td><td>{item.field}</td><td>{item.message}</td></tr>)}</tbody></table>
+            </div>}
+          </>}
+          {dialog === 'assignments' && (!data.students.length || !availableLockers.length) ? <button className="submit" disabled>Нет данных для назначения</button> : <button className="submit" disabled={busy || (isRepair && dialog.type === 'assign-repair' && !activeTechnicians.length)}>{busy ? 'Сохраняем…' : dialog?.type === 'import-csv' ? 'Импортировать' : 'Сохранить'}</button>}
         </form>
       </section>
     </div>

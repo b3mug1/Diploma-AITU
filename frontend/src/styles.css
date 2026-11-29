@@ -88,3 +88,15 @@ aside { overflow-y: auto; }
   .workflow-card { padding: 18px; }
   .detail-list div { grid-template-columns: 1fr; gap: 4px; }
 }
+
+.nav-badge { align-self: center; background: #d1e69c; color: #173e32; border-radius: 999px; padding: 1px 7px; font-size: 10px; font-weight: 800; }
+nav .selected .nav-badge { background: #173e32; color: #d1e69c; }
+.audit-diff-cell { min-width: 230px; }
+.audit-diff ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.audit-diff li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 10px; }
+.audit-diff code { background: #f0f3ea; border-radius: 4px; padding: 1px 5px; font-size: 10px; }
+.audit-before { color: #a35443; text-decoration: line-through; }
+.audit-after { color: #3d6b4f; font-weight: 700; }
+.audit-diff-note, .audit-diff-empty { color: #7b857a; font-size: 10px; }
+.import-errors { max-height: 220px; overflow: auto; border: 1px solid #e7d3cc; border-radius: 8px; }
+.import-errors th, .import-errors td { font-size: 10px; padding: 8px 10px; }

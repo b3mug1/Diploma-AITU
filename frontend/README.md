@@ -5,19 +5,24 @@ the authority for authentication and permissions.
 
 ## Role features
 
-- **Administrator:** manage student and locker registries, create assignments,
-  view and close repair requests, assign technicians, and create or deactivate
-  user accounts, reactivate them, and reset another user's password.
+- **Administrator:** manage student and locker registries, edit student and locker
+  records (including block, floor, and locker type), import registries from UTF-8
+  CSV with row-level error reporting, create assignments, view and close repair
+  requests, assign technicians, and create or deactivate user accounts, reactivate
+  them, and reset another user's password.
 - **Student:** view current and previous locker assignments, submit a repair
   request for an assigned locker, and track personal requests and outcomes.
 - **Technician:** view assigned repair requests, mark a repair as in progress,
   and record the resolution when work is complete.
 - **All roles:** change their own password after entering the current password.
   Password changes end all sessions and require a new sign-in.
-- **All roles:** view personal notifications, filter unread messages, and mark
-  notifications as read. Read status changes only after a successful API response.
-- **Administrator:** view audit history with exact action and actor ID filters,
-  the registry summary report, and locker counts by location and status.
+- **All roles:** view personal notifications with an unread counter in the
+  navigation, filter unread messages, and mark notifications as read. Read status
+  changes only after a successful API response, and the counter refreshes
+  immediately.
+- **Administrator:** view audit history with exact action and actor ID filters and
+  `before`/`after` field diffs, the registry summary report, and locker counts by
+  location and status.
 
 ## Notifications, audit history, and reports
 
@@ -40,8 +45,28 @@ the other. Reports display server-provided metrics without calculating new repor
 | Audit history (admin) | `GET /admin/audit-events?action=...&actor_id=...` |
 | Summary (admin) | `GET /admin/reports/summary` |
 | Locations (admin) | `GET /admin/reports/locations` |
+| Edit student (admin) | `PATCH /students/{id}` |
+| Edit locker (admin) | `PATCH /lockers/{id}` |
+| Import students (admin) | `POST /students/import` |
+| Import lockers (admin) | `POST /lockers/import` |
 
 All paths are relative to `/api/v1`.
+
+## Registry editing and CSV import
+
+Administrators edit students and lockers from the registry tables. Locker edits
+expose `locker_number`, `location`, and the optional `block`/`floor`/`locker_type`
+trio; the backend requires those three fields to be provided or cleared together,
+and a shared locker type cannot be narrowed below its current number of active
+assignments. Validation errors and duplicate conflicts are shown inside the edit
+dialog without losing the entered values.
+
+The Import CSV dialog sends the selected file as the raw request body with
+`Content-Type: text/csv`. Students expect `student_code, full_name`; lockers
+expect `locker_number` plus optional `location`, `block`, `floor`, and
+`locker_type`. Imports are atomic and create-only: on `422`/`409` the dialog
+renders the `row`, `field`, and `message` of every rejected row and no records
+are saved. The backend limits files to 1 MiB and 1000 data rows.
 
 ## Frontend QA
 
@@ -54,22 +79,29 @@ npm run build
 ```
 
 Vitest and React Testing Library cover notifications, read success/failure,
-unread filtering, empty/loading/error states, retries, audit filters and stale
-responses, independent reports, role navigation, pagination, and session errors.
-Tests use synthetic API responses in jsdom. GitHub Actions runs the frontend tests
-and production build alongside the existing backend and deployment checks.
+unread filtering and the unread navigation counter, empty/loading/error states,
+retries, audit filters, stale responses, and `before`/`after` audit diffs,
+independent reports, role navigation, pagination, session errors, registry
+editing, and CSV import success and row-level failures. Tests use synthetic API
+responses in jsdom. GitHub Actions runs the frontend tests and production build
+alongside the existing backend and deployment checks.
 
 For manual integration QA, sign in with each role against a running backend:
 
 1. Create and end an assignment as admin; verify notifications appear for the
    affected student and can be marked read. Switch the unread filter and refresh.
-2. As admin, open Audit History, filter by `assignment.created` and the admin ID,
-   then reset filters. Confirm the new events appear.
-3. Open Reports and compare totals, occupancy, and locations to registry changes.
-4. Sign in as student and technician; confirm Notifications is available and
+   Confirm the navigation counter matches the unread notifications.
+2. As admin, edit a student and a locker (including block, floor, and type),
+   then import a small CSV twice: the first import succeeds, the second reports
+   row-level duplicate errors and leaves the registry unchanged.
+3. As admin, open Audit History, filter by `assignment.created` and the admin ID,
+   then reset filters. Confirm the new events appear and edited records show
+   `before`/`after` field changes.
+4. Open Reports and compare totals, occupancy, and locations to registry changes.
+5. Sign in as student and technician; confirm Notifications is available and
    administrative screens are absent. The backend must reject direct admin API
    calls from these sessions with 403.
-5. Verify empty states on a fresh database and retry after a simulated API failure.
+6. Verify empty states on a fresh database and retry after a simulated API failure.
 
 ## Local development
 

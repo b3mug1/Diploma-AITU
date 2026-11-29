@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { listAll, request, setToken } from './api';
+import { importCsv, listAll, request, setToken } from './api';
 
 afterEach(() => { setToken(null); vi.unstubAllGlobals(); });
 
@@ -37,4 +37,35 @@ it('surfaces forbidden administrative requests without ending a valid session', 
     await expect(request('/admin/reports/summary')).rejects.toThrow('Administrator access required');
     expect(expired).not.toHaveBeenCalled();
   } finally { window.removeEventListener('session-expired', expired); }
+});
+
+it('sends CSV import bodies as text/csv and exposes row-level errors', async () => {
+  const detail = {
+    message: 'Import rejected; no rows saved.',
+    errors: [{ row: 2, field: 'student_code', message: 'Identifier already exists in registry.' }],
+  };
+  const fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 422, json: async () => ({ detail }) });
+  vi.stubGlobal('fetch', fetch);
+  setToken('admin-session');
+
+  await expect(importCsv('students', 'student_code,full_name\nSYN-01,Student One\n')).rejects.toMatchObject({
+    name: 'ApiError',
+    status: 422,
+    message: 'Import rejected; no rows saved.',
+    detail,
+  });
+
+  const [url, options] = fetch.mock.calls[0];
+  expect(url).toBe('/api/v1/students/import');
+  expect(options.method).toBe('POST');
+  expect(options.headers['Content-Type']).toBe('text/csv');
+  expect(options.headers.Authorization).toBe('Bearer admin-session');
+  expect(options.body).toBe('student_code,full_name\nSYN-01,Student One\n');
+});
+
+it('rejects an unsupported CSV registry before calling the API', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  await expect(importCsv('users', 'a,b\n')).rejects.toThrow('Unsupported registry');
+  expect(fetch).not.toHaveBeenCalled();
 });

@@ -21,7 +21,7 @@ export function NotificationsPanel() {
     setBusy(id); setError(''); setNotice('');
     try {
       const updated = await request(`/notifications/${id}/read`, { method: 'POST' });
-      if (mounted.current) { setReadItems(items => ({ ...items, [id]: updated })); setNotice('Уведомление отмечено как прочитанное.'); }
+      if (mounted.current) { setReadItems(items => ({ ...items, [id]: updated })); setNotice('Уведомление отмечено как прочитанное.'); window.dispatchEvent(new Event('notifications-changed')); }
     } catch (e) { if (mounted.current) setError(e.message); }
     finally { if (mounted.current) setBusy(null); }
   }
