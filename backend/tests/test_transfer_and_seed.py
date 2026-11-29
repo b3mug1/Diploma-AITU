@@ -70,9 +70,7 @@ def test_transfer_assignment_happy_path_audit_and_notification(client, admin):
     assert new_assignment["ended_at"] is None
 
     # Old assignment is ended
-    all_assignments = client.get(
-        "/api/v1/assignments?active_only=false", headers=admin
-    ).json()
+    all_assignments = client.get("/api/v1/assignments?active_only=false", headers=admin).json()
     old_row = next(item for item in all_assignments if item["id"] == old_id)
     assert old_row["ended_at"] is not None
 
@@ -120,8 +118,7 @@ def test_transfer_from_locker_with_open_repair_sets_maintenance(client, admin):
     )
     assert transferred.status_code == 200
     assert (
-        client.get(f"/api/v1/lockers/{src['id']}", headers=admin).json()["status"]
-        == "maintenance"
+        client.get(f"/api/v1/lockers/{src['id']}", headers=admin).json()["status"] == "maintenance"
     )
     assert client.get(f"/api/v1/lockers/{dst['id']}", headers=admin).json()["status"] == "occupied"
 
@@ -149,8 +146,7 @@ def test_transfer_into_shared_locker_respects_capacity(client, admin):
     )
     assert r1.status_code == 200
     assert (
-        client.get(f"/api/v1/lockers/{shared['id']}", headers=admin).json()["status"]
-        == "available"
+        client.get(f"/api/v1/lockers/{shared['id']}", headers=admin).json()["status"] == "available"
     )
 
     r2 = client.post(
@@ -160,8 +156,7 @@ def test_transfer_into_shared_locker_respects_capacity(client, admin):
     )
     assert r2.status_code == 200
     assert (
-        client.get(f"/api/v1/lockers/{shared['id']}", headers=admin).json()["status"]
-        == "occupied"
+        client.get(f"/api/v1/lockers/{shared['id']}", headers=admin).json()["status"] == "occupied"
     )
 
 

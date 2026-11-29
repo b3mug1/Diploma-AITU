@@ -82,7 +82,9 @@ def change_password(
     response_model=UserRead,
     status_code=201,
 )
-def create_user(payload: UserCreate, admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+def create_user(
+    payload: UserCreate, admin: User = Depends(admin_user), db: Session = Depends(get_db)
+):
     if payload.student_id is not None and not db.get(Student, payload.student_id):
         raise HTTPException(404, "Student not found.")
     user = User(

@@ -30,8 +30,9 @@ def client():
         url = make_url(postgres_url).update_query_dict({"options": f"-csearch_path={schema}"})
         engine = create_engine(url)
     else:
-        engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
-                               poolclass=StaticPool)
+        engine = create_engine(
+            "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+        )
 
     @event.listens_for(engine, "connect")
     def enable_foreign_keys(connection, _):
@@ -41,8 +42,13 @@ def client():
     Base.metadata.create_all(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory() as db:
-        db.add(User(username="admin", password_hash=hash_password("secure-password-123"),
-                    role=Role.ADMIN))
+        db.add(
+            User(
+                username="admin",
+                password_hash=hash_password("secure-password-123"),
+                role=Role.ADMIN,
+            )
+        )
         db.commit()
 
     def override_db():
@@ -68,25 +74,40 @@ def login(client, username, password):
 
 def test_notifications_audit_and_reports_are_scoped(client):
     admin = login(client, "admin", "secure-password-123")
-    first = client.post("/api/v1/students", json={"student_code": "S1", "full_name": "One"},
-                        headers=admin).json()
-    second = client.post("/api/v1/students", json={"student_code": "S2", "full_name": "Two"},
-                         headers=admin).json()
+    first = client.post(
+        "/api/v1/students", json={"student_code": "S1", "full_name": "One"}, headers=admin
+    ).json()
+    second = client.post(
+        "/api/v1/students", json={"student_code": "S2", "full_name": "Two"}, headers=admin
+    ).json()
     for username, student in (("one", first), ("two", second)):
-        response = client.post("/api/v1/users", json={"username": username,
-            "password": "secure-password-123", "role": "student", "student_id": student["id"]},
-            headers=admin)
+        response = client.post(
+            "/api/v1/users",
+            json={
+                "username": username,
+                "password": "secure-password-123",
+                "role": "student",
+                "student_id": student["id"],
+            },
+            headers=admin,
+        )
         assert response.status_code == 201
     one = login(client, "one", "secure-password-123")
     two = login(client, "two", "secure-password-123")
     assert client.post("/api/v1/lockers", json={"locker_number": "blocked"}).status_code == 401
-    assert client.post("/api/v1/lockers", json={"locker_number": "blocked"},
-                       headers=one).status_code == 403
+    assert (
+        client.post("/api/v1/lockers", json={"locker_number": "blocked"}, headers=one).status_code
+        == 403
+    )
 
-    locker = client.post("/api/v1/lockers", json={"locker_number": "A-1", "location": "A"},
-                         headers=admin).json()
-    assigned = client.post("/api/v1/assignments", json={"student_id": first["id"],
-        "locker_id": locker["id"]}, headers=admin)
+    locker = client.post(
+        "/api/v1/lockers", json={"locker_number": "A-1", "location": "A"}, headers=admin
+    ).json()
+    assigned = client.post(
+        "/api/v1/assignments",
+        json={"student_id": first["id"], "locker_id": locker["id"]},
+        headers=admin,
+    )
     assert assigned.status_code == 201
     assert len(client.get("/api/v1/assignments", headers=one).json()) == 1
     assert client.get("/api/v1/assignments", headers=two).json() == []
@@ -94,8 +115,12 @@ def test_notifications_audit_and_reports_are_scoped(client):
     assert len(notifications) == 1
     assert client.get("/api/v1/notifications", headers=two).json() == []
     notification_id = notifications[0]["id"]
-    assert client.post(f"/api/v1/notifications/{notification_id}/read", headers=two).status_code == 404
-    assert client.post(f"/api/v1/notifications/{notification_id}/read", headers=one).json()["read_at"]
+    assert (
+        client.post(f"/api/v1/notifications/{notification_id}/read", headers=two).status_code == 404
+    )
+    assert client.post(f"/api/v1/notifications/{notification_id}/read", headers=one).json()[
+        "read_at"
+    ]
     assert client.get("/api/v1/notifications?unread_only=true", headers=one).json() == []
 
     assert client.get("/api/v1/admin/audit-events", headers=one).status_code == 403
@@ -113,8 +138,9 @@ def test_notifications_audit_and_reports_are_scoped(client):
     ended = client.post(f"/api/v1/assignments/{assigned.json()['id']}/end", headers=admin)
     assert ended.status_code == 200
     assert len(client.get("/api/v1/notifications?unread_only=true", headers=one).json()) == 1
-    assert client.get("/api/v1/admin/reports/summary", headers=admin).json()[
-        "assignments_active"] == 0
+    assert (
+        client.get("/api/v1/admin/reports/summary", headers=admin).json()["assignments_active"] == 0
+    )
 
 
 def test_failed_mutation_does_not_leave_audit_event(client):
@@ -129,14 +155,24 @@ def test_failed_mutation_does_not_leave_audit_event(client):
 
 def test_deactivation_revokes_student_session(client):
     admin = login(client, "admin", "secure-password-123")
-    student = client.post("/api/v1/students", json={"student_code": "S3",
-        "full_name": "Three"}, headers=admin).json()
-    account = client.post("/api/v1/users", json={"username": "three",
-        "password": "secure-password-123", "role": "student", "student_id": student["id"]},
-        headers=admin).json()
+    student = client.post(
+        "/api/v1/students", json={"student_code": "S3", "full_name": "Three"}, headers=admin
+    ).json()
+    account = client.post(
+        "/api/v1/users",
+        json={
+            "username": "three",
+            "password": "secure-password-123",
+            "role": "student",
+            "student_id": student["id"],
+        },
+        headers=admin,
+    ).json()
     student_token = login(client, "three", "secure-password-123")
     assert client.get("/api/v1/notifications", headers=student_token).status_code == 200
-    assert client.post(f"/api/v1/users/{account['id']}/deactivate", headers=admin).status_code == 200
+    assert (
+        client.post(f"/api/v1/users/{account['id']}/deactivate", headers=admin).status_code == 200
+    )
     assert client.get("/api/v1/notifications", headers=student_token).status_code == 401
     events = client.get("/api/v1/admin/audit-events?action=user.deactivated", headers=admin).json()
     assert len(events) == 1

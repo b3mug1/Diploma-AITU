@@ -4,7 +4,17 @@ import pytest
 
 from app.activity import notify_admins, notify_student, notify_user, record_event
 from app.audit import record_change, snapshot
-from app.models import AuditEvent, Locker, LockerStatus, LockerType, Notification, Role, Student, User, locker_capacity
+from app.models import (
+    AuditEvent,
+    Locker,
+    LockerStatus,
+    LockerType,
+    Notification,
+    Role,
+    Student,
+    User,
+    locker_capacity,
+)
 from app.security import hash_password, token_digest, verify_password
 
 
@@ -52,8 +62,15 @@ def test_activity_helpers_create_scoped_notifications(db_factory):
         student = Student(student_code="ST-1", full_name="Test Student")
         db.add(student)
         db.flush()
-        student_user = User(username="student1", password_hash=hash_password("password"), role=Role.STUDENT, student_id=student.id)
-        second_admin = User(username="admin2", password_hash=hash_password("password"), role=Role.ADMIN)
+        student_user = User(
+            username="student1",
+            password_hash=hash_password("password"),
+            role=Role.STUDENT,
+            student_id=student.id,
+        )
+        second_admin = User(
+            username="admin2", password_hash=hash_password("password"), role=Role.ADMIN
+        )
         db.add_all([student_user, second_admin])
         db.flush()
 
