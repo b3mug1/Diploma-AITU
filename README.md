@@ -32,12 +32,13 @@ The proposed stack is React and Vite for the web client, FastAPI and SQLAlchemy 
 
 ## Project materials
 
-- **Live Deployment:** [https://locker.b3mug1.dev](https://locker.b3mug1.dev)
-- [Pre-defence report](Locker_Management_System_Pre_Defence_Report.docx)
+- [Live deployment](https://locker.b3mug1.dev)
+- [Pre-defence report](Locker_Management_System_Pre_Defence_Repor.docx)
 - [Backend API and setup guide](backend/README.md)
 - [Frontend features and setup guide](frontend/README.md)
 - [Production Docker Compose configuration](docker-compose.prod.yml)
 - [Local Docker Compose configuration](compose.yaml)
+- [CI verification workflow](.github/workflows/verify.yml)
 - [Student questionnaire](https://forms.gle/SWRtDB8ZSErLt4qG6) — verify the form settings and consent-filtered results before citing the responses.
 
 ## Team
@@ -54,11 +55,23 @@ The proposed stack is React and Vite for the web client, FastAPI and SQLAlchemy 
 
 ### Frontend
 
-The React 18 + Vite frontend is in [`frontend/`](frontend/README.md). Administrators can manage locker and student registries, assignments, user accounts, and repair tickets. They can deactivate and reactivate accounts and reset another user's password. All three roles can change their own password by entering the current password. Students can view their assignments, submit repair requests, and track their status. Technicians can view assigned tickets, start work, and record repair outcomes. Run `npm ci` and `npm run dev` from `frontend/` with a local backend. The production Dockerfile and Nginx configuration are also included.
+The React 18 + Vite frontend is in [`frontend/`](frontend/README.md). Administrators can manage locker and student registries, assignments, user accounts, and repair tickets, deactivate and reactivate accounts, reset another user's password, inspect audit history (with `action` and `actor_id` filters), and view live summary and location reports. Students can view current and previous assignments, submit repair requests for an assigned locker, and track their status. Technicians can view assigned tickets, start work, and record repair outcomes. All three roles can change their own password (entering the current password) and view personal in-app notifications with unread filtering and mark-as-read actions.
+
+Run `npm ci` and `npm run dev` from `frontend/` with a local backend, or `npm test` (Vitest + React Testing Library) and `npm run build` to verify the client. A production Dockerfile and Nginx configuration are included.
 
 Project tasks are tracked on the [YouTrack Agile board](https://nazarbek.youtrack.cloud/agiles/204-1/current). Dates, assignees, and statuses should be kept consistent with the pre-defence materials.
 
-The FastAPI backend is in [`backend/`](backend/README.md). It covers student and locker registries and locker assignments, using SQLite locally and a configurable PostgreSQL URL. It includes administrator-only registry editing, atomic CSV imports with row errors, revocable bearer sessions, server-side roles, scoped repair workflows, in-app notifications, audit events, administrator reports, Alembic migrations and Docker Compose. The backend README contains local run instructions. Do not commit passwords, API keys, or personal data; use synthetic records during development.
+### Backend
+
+The FastAPI backend (`v0.3.0`) is in [`backend/`](backend/README.md). It covers student and locker registries and locker assignments, using SQLite locally and a configurable PostgreSQL URL. It includes administrator-only in-place registry editing (`PATCH /students/{id}`, `PATCH /lockers/{id}`), atomic create-only CSV imports with row-level error reporting (`POST /students/import`, `POST /lockers/import`), revocable bearer sessions, server-side roles, scoped repair workflows, in-app notifications, transactional audit events with `before`/`after` snapshots (`0004` migration), administrator summary and location reports, Alembic migrations (`0001`–`0004`), and Docker Compose support. Registry editing and CSV imports are currently exposed through the API. Do not commit passwords, API keys, or personal data; use synthetic records during development.
+
+### Verification and CI
+
+GitHub Actions ([`.github/workflows/verify.yml`](.github/workflows/verify.yml)) runs on pushes and pull requests across three jobs:
+
+- **Frontend (Node.js 22):** `npm ci`, `npm test`, and `npm run build`.
+- **Backend (Python 3.12 + PostgreSQL 16):** `ruff check app tests alembic` and `python -m pytest -q` against `TEST_DATABASE_URL`.
+- **Compose stack:** `docker compose config --quiet`, full stack startup, `/api/v1/health/ready` and `/api/v1/students` (401) checks, `nginx -t`, and `alembic check`.
 
 ### Account and session management
 
@@ -69,7 +82,7 @@ The FastAPI backend is in [`backend/`](backend/README.md). It covers student and
 
 ## Current status
 
-An initial analysis-and-design package and a working prototype have been prepared. The prototype supports the three user roles, the main locker-assignment and repair workflows, account password management, and administrator account reactivation. The preliminary summary of eight survey submissions still requires verification of consent filtering and denominators. Remaining work includes validating the current process and requirements with stakeholders, evaluating the interface with users, confirming role permissions and repair rules, reviewing production deployment needs, and obtaining verified substantive supervisor feedback. Tasks are tracked on the [YouTrack Agile board](https://nazarbek.youtrack.cloud/agiles/204-1/current).
+An initial analysis-and-design package and a working prototype have been prepared. The prototype supports the three user roles, locker-assignment and repair workflows, account password management and administrator account reactivation, in-app notifications, administrator audit history and summary/location reports in the web UI, as well as API-level registry editing, atomic CSV imports, and transactional audit snapshots backed by automated frontend, backend, and Compose CI checks. The preliminary summary of eight survey submissions still requires verification of consent filtering and denominators. Remaining work includes validating the current process and requirements with stakeholders, evaluating the interface with users, confirming role permissions and repair rules, reviewing production deployment needs, and obtaining verified substantive supervisor feedback. Tasks are tracked on the [YouTrack Agile board](https://nazarbek.youtrack.cloud/agiles/204-1/current).
 
 
 ## Run the complete local stack
