@@ -14,6 +14,7 @@ pip install -r requirements.txt
 cp .env.example .env
 alembic upgrade head
 python -m app.bootstrap
+python -m app.seed  # optional synthetic demo records
 uvicorn app.main:app --reload
 ```
 
@@ -56,6 +57,7 @@ All routes use `/api/v1` by default (`API_PREFIX` locally).
 | POST | `/assignments` | Administrator; only available lockers with no active repair |
 | GET | `/assignments` | Administrator: all; student: own; technician: denied |
 | POST | `/assignments/{id}/end` | Administrator; releases locker or holds it for open repair |
+| POST | `/assignments/{id}/transfer` | Administrator; atomically moves active assignment to another available locker |
 | POST | `/repairs` | Student: currently assigned locker only; administrator: any locker |
 | GET | `/repairs`, `/repairs/{id}` | Administrator: all; student: own reports; technician: assigned reports |
 | POST | `/repairs/{id}/assign` | Administrator assigns/reassigns an open or assigned ticket to active technician |
