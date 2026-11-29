@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NotificationsPanel } from './NotificationsPanel';
 import { AuditPanel } from './AuditPanel';
 import { ReportsPanel } from './ReportsPanel';
 import { DashboardShell } from './DashboardShell';
-import { listAll, request } from './api';
+import { listAll, request, unreadNotificationCount } from './api';
 
-vi.mock('./api', () => ({ listAll: vi.fn(), request: vi.fn() }));
+vi.mock('./api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 const notification = { id: 7, title: 'Locker assigned', message: 'Locker A-1 is assigned to you.', created_at: '2026-11-08T10:00:00Z', read_at: null };
 const report = { generated_at: '2026-11-08T10:00:00Z', lockers_total: 4, students_total: 3, assignments_active: 1, assignments_total: 2, occupancy_rate_percent: 25, lockers_by_status: [{ status: 'occupied', count: 1 }] };
 
@@ -42,8 +42,21 @@ describe('notifications', () => {
     expect(screen.getByRole('status').textContent).toContain('отмечено');
   });
 
-  it('keeps a notification unread when marking it fails', async () => {
+  it('announces a successful read so the navigation badge can refresh', async () => {
     listAll.mockResolvedValue([notification]);
+    request.mockResolvedValue({ ...notification, read_at: '2026-11-09T10:00:00Z' });
+    const listener = vi.fn();
+    window.addEventListener('notifications-changed', listener);
+    try {
+      render(<NotificationsPanel />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Отметить прочитанным' }));
+      await waitFor(() => expect(listener).toHaveBeenCalledOnce());
+    } finally {
+      window.removeEventListener('notifications-changed', listener);
+    }
+  });
+
+  it('keeps a notification unread when marking it fails', async () => {    listAll.mockResolvedValue([notification]);
     request.mockRejectedValue(new Error('Write failed'));
     render(<NotificationsPanel />);
     await userEvent.click(await screen.findByRole('button', { name: 'Отметить прочитанным' }));
@@ -98,6 +111,36 @@ describe('audit', () => {
     listAll.mockResolvedValue([]);
     render(<AuditPanel />);
     expect(await screen.findByText('Событий не найдено')).toBeTruthy();
+  });
+
+  it('renders field-level before/after changes for updated records', async () => {
+    listAll.mockResolvedValue([{
+      id: 2, actor_id: 1, actor_username: 'admin', action: 'locker.updated', entity_type: 'locker', entity_id: 6,
+      occurred_at: '2026-11-08T10:00:00Z',
+      before: { locker_number: 'A-01', location: 'Floor 1', status: 'available' },
+      after: { locker_number: 'A-01', location: 'Floor 2', status: 'available' },
+    }]);
+    render(<AuditPanel />);
+    const row = (await screen.findByText('locker.updated')).closest('tr');
+    expect(within(row).getByText('location')).toBeTruthy();
+    expect(within(row).getByText('Floor 1')).toBeTruthy();
+    expect(within(row).getByText('Floor 2')).toBeTruthy();
+    expect(within(row).getByText('→')).toBeTruthy();
+    expect(within(row).queryByText('locker_number')).toBeNull();
+    expect(within(row).queryByText('status')).toBeNull();
+  });
+
+  it('marks create events as new records and shows missing snapshots', async () => {
+    listAll.mockResolvedValue([
+      { id: 3, actor_id: 1, actor_username: 'admin', action: 'student.created', entity_type: 'student', entity_id: 9, occurred_at: '2026-11-08T10:00:00Z', before: null, after: { student_code: 'SYN-09' } },
+      { id: 4, actor_id: 1, actor_username: 'admin', action: 'legacy.event', entity_type: 'locker', entity_id: 2, occurred_at: '2026-11-08T10:00:00Z', before: null, after: null },
+    ]);
+    render(<AuditPanel />);
+    const created = (await screen.findByText('student.created')).closest('tr');
+    expect(within(created).getByText('Создано')).toBeTruthy();
+    expect(within(created).getByText('SYN-09')).toBeTruthy();
+    const legacy = screen.getByText('legacy.event').closest('tr');
+    expect(within(legacy).getByText('—')).toBeTruthy();
   });
 
   it('does not let an older filter response replace newer results', async () => {
@@ -176,5 +219,15 @@ describe('role navigation', () => {
     await screen.findByText('Событий не найдено');
     await userEvent.click(screen.getByRole('button', { name: /Отчёты/ }));
     expect(await screen.findByText('25%')).toBeTruthy();
+  });
+
+  it('shows the unread notification count and refreshes it after a read', async () => {
+    unreadNotificationCount.mockResolvedValue(2);
+    render(shell('student'));
+    expect(await screen.findByLabelText('2 непрочитанных уведомлений')).toBeTruthy();
+
+    unreadNotificationCount.mockResolvedValue(0);
+    fireEvent(window, new Event('notifications-changed'));
+    await waitFor(() => expect(screen.queryByLabelText('2 непрочитанных уведомлений')).toBeNull());
   });
 });

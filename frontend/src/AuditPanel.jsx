@@ -4,6 +4,35 @@ import { formatDate } from './DashboardShell';
 import { InsightFrame } from './InsightFrame';
 import { useInsightResource } from './useInsightResource';
 
+function formatSnapshotValue(value) {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+function changedFields(before, after) {
+  const fields = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  return [...fields].filter((field) => formatSnapshotValue(before?.[field]) !== formatSnapshotValue(after?.[field]));
+}
+
+function ChangeSummary({ before, after }) {
+  if (!before && !after) return <span className="audit-diff-empty">—</span>;
+  if (!after) return <span className="audit-diff-empty">Удалено</span>;
+  const fields = changedFields(before, after);
+  if (!fields.length) return <span className="audit-diff-empty">Без изменений</span>;
+  return <div className="audit-diff">
+    {!before && <span className="audit-diff-note">Создано</span>}
+    <ul>
+      {fields.map((field) => <li key={field}>
+        <code>{field}</code>
+        {before
+          ? <><span className="audit-before">{formatSnapshotValue(before[field])}</span><span aria-hidden="true"> → </span><span className="audit-after">{formatSnapshotValue(after[field])}</span></>
+          : <span className="audit-after">{formatSnapshotValue(after[field])}</span>}
+      </li>)}
+    </ul>
+  </div>;
+}
+
 export function AuditPanel() {
   const [filters, setFilters] = useState({ action: '', actor: '' });
   const query = new URLSearchParams();
@@ -26,7 +55,7 @@ export function AuditPanel() {
       <button type="submit">Применить</button>
       <button type="reset" className="secondary" onClick={() => setFilters({ action: '', actor: '' })}>Сбросить</button>
     </form>}>
-    <div className="table-wrap"><table><caption className="sr-only">События аудита</caption><thead><tr><th>Дата</th><th>Пользователь</th><th>Действие</th><th>Объект</th><th>ID объекта</th></tr></thead>
-      <tbody>{resource.data?.map(item => <tr key={item.id}><td>{formatDate(item.occurred_at)}</td><td>{item.actor_username}<small className="table-subtext">{item.actor_id ? `ID ${item.actor_id}` : 'Системное событие'}</small></td><td>{item.action}</td><td>{item.entity_type}</td><td>#{item.entity_id}</td></tr>)}</tbody></table></div>
+    <div className="table-wrap"><table><caption className="sr-only">События аудита</caption><thead><tr><th>Дата</th><th>Пользователь</th><th>Действие</th><th>Объект</th><th>ID объекта</th><th>Изменения</th></tr></thead>
+      <tbody>{resource.data?.map(item => <tr key={item.id}><td>{formatDate(item.occurred_at)}</td><td>{item.actor_username}<small className="table-subtext">{item.actor_id ? `ID ${item.actor_id}` : 'Системное событие'}</small></td><td>{item.action}</td><td>{item.entity_type}</td><td>#{item.entity_id}</td><td className="audit-diff-cell"><ChangeSummary before={item.before} after={item.after} /></td></tr>)}</tbody></table></div>
   </InsightFrame>;
 }

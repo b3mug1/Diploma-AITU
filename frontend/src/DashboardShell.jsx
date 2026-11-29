@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { unreadNotificationCount } from './api';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { NotificationsPanel } from './NotificationsPanel';
 import { insightNavigation } from './insightNavigation';
@@ -24,6 +25,18 @@ export function DashboardShell({
 }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [insightTab, setInsightTab] = useState(null);
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      Promise.resolve(unreadNotificationCount())
+        .then((count) => { if (active) setUnread(Number(count) || 0); })
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener('notifications-changed', refresh);
+    return () => { active = false; window.removeEventListener('notifications-changed', refresh); };
+  }, [user.id]);
   const extraNavigation = insightNavigation(user.role);
   const allowedInsightTab = extraNavigation.some(item => item.id === insightTab) ? insightTab : null;
   const visibleTitle = extraNavigation.find(item => item.id === insightTab)?.label || title;
@@ -45,6 +58,7 @@ export function DashboardShell({
             >
               <span aria-hidden="true">{item.icon}</span>
               <span>{item.label}</span>
+              {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={`${unread} непрочитанных уведомлений`}>{unread}</span>}
               <span className="nav-arrow" aria-hidden="true">↗</span>
             </button>
           ))}
