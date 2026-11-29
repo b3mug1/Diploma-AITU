@@ -149,20 +149,35 @@ def test_locker_location_type_and_shared_capacity(client, admin, locker_type):
     assignment_id = client.get(API + "/assignments", headers=admin).json()[0]["id"]
     ended = client.post(f"{API}/assignments/{assignment_id}/end", headers=admin)
     assert ended.status_code == 200
-    assert client.get(f"{API}/lockers/{locker['id']}", headers=admin).json()["status"] == "available"
-    assert client.post(
-        API + "/assignments",
-        headers=admin,
-        json={"student_id": students[2]["id"], "locker_id": locker["id"]},
-    ).status_code == 201
+    assert (
+        client.get(f"{API}/lockers/{locker['id']}", headers=admin).json()["status"] == "available"
+    )
+    assert (
+        client.post(
+            API + "/assignments",
+            headers=admin,
+            json={"student_id": students[2]["id"], "locker_id": locker["id"]},
+        ).status_code
+        == 201
+    )
 
 
 @pytest.mark.parametrize(
     "payload",
     [
         {"locker_number": "INCOMPLETE-CAMPUS", "block": "C1"},
-        {"locker_number": "INVALID-BLOCK", "block": "C4", "floor": 1, "locker_type": "small_single_key"},
-        {"locker_number": "INVALID-FLOOR", "block": "C1", "floor": 4, "locker_type": "small_single_key"},
+        {
+            "locker_number": "INVALID-BLOCK",
+            "block": "C4",
+            "floor": 1,
+            "locker_type": "small_single_key",
+        },
+        {
+            "locker_number": "INVALID-FLOOR",
+            "block": "C1",
+            "floor": 4,
+            "locker_type": "small_single_key",
+        },
         {"locker_number": "INVALID-TYPE", "block": "C1", "floor": 1, "locker_type": "unknown"},
     ],
 )
@@ -177,9 +192,7 @@ def test_locker_location_updates_are_atomic(client, admin):
         "lockers",
         {"locker_number": "LOCATION-UPDATE"},
     )
-    partial = client.patch(
-        f"{API}/lockers/{locker['id']}", headers=admin, json={"block": "C3"}
-    )
+    partial = client.patch(f"{API}/lockers/{locker['id']}", headers=admin, json={"block": "C3"})
     assert partial.status_code == 422
     updated = client.patch(
         f"{API}/lockers/{locker['id']}",

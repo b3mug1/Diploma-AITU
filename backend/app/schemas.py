@@ -71,6 +71,10 @@ class AssignmentCreate(BaseModel):
     locker_id: int = Field(gt=0)
 
 
+class AssignmentTransfer(BaseModel):
+    target_locker_id: int = Field(gt=0)
+
+
 class AssignmentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

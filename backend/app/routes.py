@@ -24,6 +24,7 @@ from app.models import (
 from app.schemas import (
     AssignmentCreate,
     AssignmentRead,
+    AssignmentTransfer,
     LockerCreate,
     LockerRead,
     LockerStatusUpdate,
@@ -189,11 +190,14 @@ def update_locker_status(
     )
     if locker is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Locker not found.")
-    active_assignments = db.scalar(
-        select(func.count(Assignment.id)).where(
-            Assignment.locker_id == locker_id, Assignment.ended_at.is_(None)
+    active_assignments = (
+        db.scalar(
+            select(func.count(Assignment.id)).where(
+                Assignment.locker_id == locker_id, Assignment.ended_at.is_(None)
+            )
         )
-    ) or 0
+        or 0
+    )
     expected_status = (
         LockerStatus.OCCUPIED
         if active_assignments >= locker_capacity(locker.locker_type)
@@ -248,12 +252,15 @@ def create_assignment(
     if locker.status != LockerStatus.AVAILABLE or _has_open_repair(db, locker.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Locker is not available.")
 
-    active_count = db.scalar(
-        select(func.count(Assignment.id)).where(
-            Assignment.locker_id == locker.id,
-            Assignment.ended_at.is_(None),
+    active_count = (
+        db.scalar(
+            select(func.count(Assignment.id)).where(
+                Assignment.locker_id == locker.id,
+                Assignment.ended_at.is_(None),
+            )
         )
-    ) or 0
+        or 0
+    )
     if active_count >= locker_capacity(locker.locker_type):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -334,13 +341,16 @@ def end_assignment(
         )
 
     assignment.ended_at = datetime.now(UTC)
-    remaining_assignments = db.scalar(
-        select(func.count(Assignment.id)).where(
-            Assignment.locker_id == locker.id,
-            Assignment.ended_at.is_(None),
-            Assignment.id != assignment.id,
+    remaining_assignments = (
+        db.scalar(
+            select(func.count(Assignment.id)).where(
+                Assignment.locker_id == locker.id,
+                Assignment.ended_at.is_(None),
+                Assignment.id != assignment.id,
+            )
         )
-    ) or 0
+        or 0
+    )
     locker.status = (
         LockerStatus.MAINTENANCE
         if _has_open_repair(db, locker.id)
@@ -360,6 +370,142 @@ def end_assignment(
     _commit_or_conflict(db, "The assignment could not be ended due to a data conflict.")
     db.refresh(assignment)
     return assignment
+
+
+@router.post(
+    "/assignments/{assignment_id}/transfer",
+    response_model=AssignmentRead,
+    tags=["assignments"],
+)
+def transfer_assignment(
+    assignment_id: int,
+    payload: AssignmentTransfer,
+    admin: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+) -> Assignment:
+    assignment = db.get(Assignment, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
+    if payload.target_locker_id == assignment.locker_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Target locker must be different from the current locker.",
+        )
+
+    # Lock both lockers in deterministic ascending ID order to avoid deadlocks.
+    lock_ids = sorted((assignment.locker_id, payload.target_locker_id))
+    locked_rows = list(
+        db.scalars(
+            select(Locker)
+            .where(Locker.id.in_(lock_ids))
+            .order_by(Locker.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    )
+    lockers_by_id = {locker.id: locker for locker in locked_rows}
+    source_locker = lockers_by_id.get(assignment.locker_id)
+    target_locker = lockers_by_id.get(payload.target_locker_id)
+    if target_locker is None or source_locker is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Target locker not found."
+        )
+
+    db.refresh(assignment)
+    if assignment.ended_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Assignment has already ended."
+        )
+    if target_locker.status != LockerStatus.AVAILABLE or _has_open_repair(db, target_locker.id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Target locker is not available."
+        )
+
+    target_active_count = (
+        db.scalar(
+            select(func.count(Assignment.id)).where(
+                Assignment.locker_id == target_locker.id,
+                Assignment.ended_at.is_(None),
+            )
+        )
+        or 0
+    )
+    if target_active_count >= locker_capacity(target_locker.locker_type):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Target locker has no remaining student capacity.",
+        )
+    existing_target_assignment = db.scalar(
+        select(Assignment.id).where(
+            Assignment.locker_id == target_locker.id,
+            Assignment.student_id == assignment.student_id,
+            Assignment.ended_at.is_(None),
+        )
+    )
+    if existing_target_assignment is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Student already has an active assignment to the target locker.",
+        )
+
+    assignment.ended_at = datetime.now(UTC)
+    remaining_source_assignments = (
+        db.scalar(
+            select(func.count(Assignment.id)).where(
+                Assignment.locker_id == source_locker.id,
+                Assignment.ended_at.is_(None),
+                Assignment.id != assignment.id,
+            )
+        )
+        or 0
+    )
+    source_locker.status = (
+        LockerStatus.MAINTENANCE
+        if _has_open_repair(db, source_locker.id)
+        else (
+            LockerStatus.OCCUPIED
+            if remaining_source_assignments >= locker_capacity(source_locker.locker_type)
+            else LockerStatus.AVAILABLE
+        )
+    )
+
+    new_assignment = Assignment(student_id=assignment.student_id, locker_id=target_locker.id)
+    target_locker.status = (
+        LockerStatus.OCCUPIED
+        if target_active_count + 1 >= locker_capacity(target_locker.locker_type)
+        else LockerStatus.AVAILABLE
+    )
+    db.add(new_assignment)
+    _flush_or_conflict(db, "Locker availability changed; refresh the registry and try again.")
+    record_event(
+        db,
+        admin,
+        "assignment.transferred",
+        "assignment",
+        new_assignment.id,
+        before={
+            "assignment_id": assignment.id,
+            "locker_id": source_locker.id,
+            "locker_number": source_locker.locker_number,
+        },
+        after={
+            "assignment_id": new_assignment.id,
+            "locker_id": target_locker.id,
+            "locker_number": target_locker.locker_number,
+        },
+    )
+    notify_student(
+        db,
+        assignment.student_id,
+        "Locker transferred",
+        (
+            f"Your assignment was transferred from locker {source_locker.locker_number} "
+            f"to locker {target_locker.locker_number}."
+        ),
+    )
+    _commit_or_conflict(db, "The assignment could not be transferred due to a data conflict.")
+    db.refresh(new_assignment)
+    return new_assignment
 
 
 def _has_open_repair(db, locker_id):
@@ -445,11 +591,14 @@ def update_locker(
             raise HTTPException(
                 422, "Block, floor, and locker type must be provided or cleared together."
             )
-        active_count = db.scalar(
-            select(func.count(Assignment.id)).where(
-                Assignment.locker_id == locker_id, Assignment.ended_at.is_(None)
+        active_count = (
+            db.scalar(
+                select(func.count(Assignment.id)).where(
+                    Assignment.locker_id == locker_id, Assignment.ended_at.is_(None)
+                )
             )
-        ) or 0
+            or 0
+        )
         if active_count > locker_capacity(values["locker_type"]):
             raise HTTPException(
                 409, "Locker type cannot be changed below its current number of assignments."

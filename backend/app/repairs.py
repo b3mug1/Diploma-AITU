@@ -131,9 +131,15 @@ def assign_repair(
     repair.technician_id = technician.id
     repair.status = RepairStatus.ASSIGNED
     record_event(db, user, "repair.assigned", "repair", repair.id)
-    notify_user(db, technician.id, "Repair assigned", f"Repair request #{repair.id} is assigned to you.")
-    notify_user(db, repair.reporter_id, "Repair assigned",
-                f"Repair request #{repair.id} has been assigned to a technician.")
+    notify_user(
+        db, technician.id, "Repair assigned", f"Repair request #{repair.id} is assigned to you."
+    )
+    notify_user(
+        db,
+        repair.reporter_id,
+        "Repair assigned",
+        f"Repair request #{repair.id} has been assigned to a technician.",
+    )
     db.commit()
     db.refresh(repair)
     return repair
@@ -169,11 +175,14 @@ def transition_repair(
         repair.resolution = payload.resolution.strip()
         repair.closed_at = datetime.now(UTC)
         if locker.status == LockerStatus.MAINTENANCE:
-            active_assignments = db.scalar(
-                select(func.count(Assignment.id)).where(
-                    Assignment.locker_id == locker.id, Assignment.ended_at.is_(None)
+            active_assignments = (
+                db.scalar(
+                    select(func.count(Assignment.id)).where(
+                        Assignment.locker_id == locker.id, Assignment.ended_at.is_(None)
+                    )
                 )
-            ) or 0
+                or 0
+            )
             locker.status = (
                 LockerStatus.OCCUPIED
                 if active_assignments >= locker_capacity(locker.locker_type)
@@ -182,8 +191,12 @@ def transition_repair(
     repair.status = payload.status
     record_event(db, user, "repair.status_changed", "repair", repair.id)
     if repair.reporter_id != user.id:
-        notify_user(db, repair.reporter_id, "Repair status changed",
-                    f"Repair request #{repair.id} is now {payload.status.value}.")
+        notify_user(
+            db,
+            repair.reporter_id,
+            "Repair status changed",
+            f"Repair request #{repair.id} is now {payload.status.value}.",
+        )
     db.commit()
     db.refresh(repair)
     return repair
