@@ -2,6 +2,8 @@
 
 **Diploma project topic:** “Development of an Information System for Managing Locker Allocation and Operations in an Educational Institution.”
 
+**Live deployment:** https://locker.b3mug1.dev/
+
 The project concerns a web-based system for maintaining locker records, assignments, and fault reports. An initial working prototype now includes a role-aware React interface, a FastAPI API, PostgreSQL migrations, and a Docker Compose setup. The current process and user needs still require empirical validation.
 
 ## Problem and objective
@@ -30,6 +32,7 @@ The proposed stack is React and Vite for the web client, FastAPI and SQLAlchemy 
 
 ## Project materials
 
+- [Live deployment](https://locker.b3mug1.dev/)
 - [Pre-defence report](Locker_Management_System_Pre_Defence_Repor.docx)
 - [Backend API and setup guide](backend/README.md)
 - [Frontend features and setup guide](frontend/README.md)
