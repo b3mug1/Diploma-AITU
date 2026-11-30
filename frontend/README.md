@@ -78,13 +78,17 @@ npm test
 npm run build
 ```
 
-Vitest and React Testing Library cover notifications, read success/failure,
-unread filtering and the unread navigation counter, empty/loading/error states,
-retries, audit filters, stale responses, and `before`/`after` audit diffs,
-independent reports, role navigation, pagination, session errors, registry
-editing, and CSV import success and row-level failures. Tests use synthetic API
-responses in jsdom. GitHub Actions runs the frontend tests and production build
-alongside the existing backend and deployment checks.
+Vitest and React Testing Library cover role dashboards (`AdminDashboard`,
+`StudentDashboard`, `TechnicianDashboard`), authentication and password-change
+dialogs, shared UI components, `useInsightResource` hook behavior, notifications,
+read success/failure, unread filtering and the unread navigation counter,
+empty/loading/error states, retries, audit filters, stale responses, and
+`before`/`after` audit diffs, independent reports, role navigation, pagination,
+session errors, registry editing, and CSV import success and row-level failures.
+Tests use synthetic API responses in jsdom. GitHub Actions runs the frontend
+tests and production build alongside the backend and deployment checks
+([`verify.yml`](../.github/workflows/verify.yml) and
+[`pr-checks.yml`](../.github/workflows/pr-checks.yml)).
 
 For manual integration QA, sign in with each role against a running backend:
 
@@ -121,6 +125,8 @@ to create a production bundle.
 
 From the repository root, configure `.env` and run `docker compose up --build -d`.
 Nginx serves the built frontend and proxies API calls to the backend container.
+For production, [`Dockerfile.prod`](Dockerfile.prod) packages a prebuilt `dist/`
+bundle with Nginx behind Caddy in [`docker-compose.prod.yml`](../docker-compose.prod.yml).
 The root README documents bootstrap, health checks, and shutdown commands.
 
 Session tokens remain in memory and are cleared on logout, session expiry, or

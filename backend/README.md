@@ -20,9 +20,14 @@ uvicorn app.main:app --reload
 
 On PowerShell use `py -m venv .venv`, `.venv\Scripts\Activate.ps1`, and
 `Copy-Item .env.example .env`. Bootstrap prompts for the first administrator's
-username and password without echoing the password. It refuses to run when an
-active administrator exists. There are no default credentials or public signup.
-Administrators create subsequent users via `/users`.
+username and password without echoing the password, or accepts `ADMIN_USERNAME`
+and `ADMIN_PASSWORD` environment variables for non-interactive setup. It refuses
+to run when an active administrator exists. There are no default credentials or
+public signup. Administrators create subsequent users via `/users`.
+
+`python -m app.seed` is an idempotent helper for local development and demos that
+populates synthetic students (`SYN-001`–`SYN-006`), lockers across blocks
+`C1`–`C3` (single and shared types), sample assignments, and repair requests.
 
 Swagger UI: http://127.0.0.1:8000/docs. Login returns an opaque bearer token;
 enter it using **Authorize** in Swagger. Tokens expire after `SESSION_HOURS`
@@ -77,15 +82,16 @@ Passwords must be 12–128 characters. After a password change or administrator 
 the affected user must sign in again. Passwords are never returned by the API;
 successful password and account-status changes are recorded in the audit history.
 
-Notifications are stored in the database and retrieved through the API; email,
-push delivery and frontend integration are not included. Students with an active
-account are notified when their locker assignment starts or ends. Technicians and
-repair reporters are notified as a request progresses; administrators are notified
-about new repair requests and lockers moved to maintenance or out of service.
-Users without an account cannot receive notifications. Audit events record
-successful registry, assignment, repair and account changes in the same transaction
-as the change. They include the actor, action, entity and time; login and notification
-reads are outside this business-event history.
+Notifications are stored in the database and retrieved through the API (and
+displayed in the frontend web UI); email and push delivery are not included.
+Students with an active account are notified when their locker assignment starts,
+transfers, or ends. Technicians and repair reporters are notified as a request
+progresses; administrators are notified about new repair requests and lockers
+moved to maintenance or out of service. Users without an account cannot receive
+notifications. Audit events record successful registry, assignment, repair and
+account changes in the same transaction as the change. They include the actor,
+action, entity and time; login and notification reads are outside this
+business-event history.
 
 Reports are live aggregates with no student names. Occupancy rate is occupied
 lockers divided by all lockers, multiplied by 100; an empty registry returns 0.
@@ -280,6 +286,7 @@ rollback is for disposable environments or planned restoration from backup.
 pip install -r requirements-dev.txt
 python -m pytest -q
 ruff check app tests alembic
+ruff format --check app tests alembic
 alembic check
 ```
 
@@ -288,16 +295,20 @@ server and rerun pytest. Each integration fixture creates/removes a uniquely
 named schema; the role needs schema creation permissions. Opt-in tests verify
 migrations, competing assignments/repair operations, and competing student/locker
 CSV imports after duplicate prechecks. The default suite checks
-SQLite, role/ownership isolation, session expiry/logout/deactivation, lifecycle
-validation, registry editing, CSV error reporting and full rollback, transactional
-audit events, OpenAPI contracts, and preservation of legacy assignment history
-and audit entries during upgrades.
+SQLite, health/bootstrap flows, role/ownership isolation, session
+expiry/logout/deactivation, lifecycle validation, assignment transfers, the
+idempotent demo seeder, registry editing, CSV error reporting and full rollback,
+transactional audit events, OpenAPI contracts, and preservation of legacy
+assignment history and audit entries during upgrades.
 
 ## Deployment and limits
 
-Use the repository-root Compose instructions. The checked-in `requirements.lock`
-records the dependencies used for the Linux container. Regenerate deliberately
-with `uv pip compile backend/requirements.txt -o backend/requirements.lock`.
+Use the repository-root [`compose.yaml`](../compose.yaml) for local Compose or
+[`docker-compose.prod.yml`](../docker-compose.prod.yml) (with [`Caddyfile`](../Caddyfile)
+and a dedicated `migrate` service running `alembic upgrade head`) for production
+deployment. The checked-in `requirements.lock` records the dependencies used for
+the Linux container. Regenerate deliberately with
+`uv pip compile backend/requirements.txt -o backend/requirements.lock`.
 
 Compose binds the UI to loopback, keeps PostgreSQL/API on the internal network,
 and rate-limits login attempts at Nginx. For a shared deployment configure TLS,
