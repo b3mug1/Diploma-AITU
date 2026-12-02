@@ -456,10 +456,41 @@ def test_status_changes_are_audited(client, admin):
 
 
 def test_openapi_documents_csv_and_patch_contract(client):
-    paths = client.get("/openapi.json").json()["paths"]
+    spec = client.get("/openapi.json").json()
+    paths = spec["paths"]
     for registry, parameter in [("students", "student_id"), ("lockers", "locker_id")]:
         operation = paths[f"{API}/{registry}/import"]["post"]
         assert "text/csv" in operation["requestBody"]["content"]
         assert {"201", "409", "413", "415", "422"}.issubset(operation["responses"])
         assert operation["security"] == [{"HTTPBearer": []}]
         assert "patch" in paths[f"{API}/{registry}/{{{parameter}}}"]
+    for path in ("/students/export", "/lockers/export", "/assignments/export"):
+        operation = paths[f"{API}{path}"]["get"]
+        assert operation["summary"]
+        assert "text/csv" in operation["responses"]["200"]["content"]
+        assert {"401", "403"}.issubset(operation["responses"])
+    for route, expected in [
+        ("/students", {"q", "offset", "limit"}),
+        ("/lockers", {"q", "location", "status", "offset", "limit"}),
+        ("/users", {"q", "role", "is_active", "offset", "limit"}),
+        ("/assignments", {"student_id", "locker_id", "active_only", "offset", "limit"}),
+    ]:
+        parameters = paths[f"{API}{route}"]["get"]["parameters"]
+        assert expected.issubset({parameter["name"] for parameter in parameters})
+    user_params = {
+        parameter["name"]: parameter["schema"]
+        for parameter in paths[f"{API}/users"]["get"]["parameters"]
+    }
+    role_schema = user_params["role"]["anyOf"][0]["$ref"].rsplit("/", 1)[-1]
+    assert spec["components"]["schemas"][role_schema]["enum"] == [
+        "admin",
+        "student",
+        "technician",
+    ]
+    assert {"type": "boolean"} in user_params["is_active"]["anyOf"]
+    assert paths[f"{API}/users"]["get"]["summary"]
+    assert "post" in paths[f"{API}/assignments/end-bulk"]
+    assert paths[f"{API}/assignments/end-bulk"]["post"]["summary"]
+    assert {"401", "403", "404", "409", "422"}.issubset(
+        paths[f"{API}/assignments/end-bulk"]["post"]["responses"]
+    )
