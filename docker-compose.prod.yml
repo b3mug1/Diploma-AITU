@@ -7,8 +7,9 @@ x-backend: &backend
   environment:
     DATABASE_URL: postgresql+psycopg://locker:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/locker_management
     API_PREFIX: /api/v1
-    FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-https://locker.b3mug1.dev,http://locker.b3mug1.dev,http://63.182.255.51}
+    FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-https://locker.b3mug1.dev}
     SESSION_HOURS: ${SESSION_HOURS:-8}
+    ENABLE_DOCS: ${ENABLE_DOCS:-false}
 
 services:
   db:
@@ -55,7 +56,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: [CMD, wget, -q, --spider, http://127.0.0.1/api/v1/health/ready]
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/api/v1/health/ready]
       interval: 15s
       timeout: 5s
       retries: 5
