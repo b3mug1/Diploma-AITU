@@ -22,6 +22,7 @@ from app.models import (
     locker_capacity,
 )
 from app.schemas import (
+    AssignmentBulkEnd,
     AssignmentCreate,
     AssignmentRead,
     AssignmentTransfer,
@@ -52,6 +53,111 @@ def _flush_or_conflict(db: Session, detail: str) -> None:
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail) from exc
+
+
+def _end_assignments(
+    db: Session,
+    assignment_ids: list[int] | None,
+    actor: User,
+    *,
+    bulk: bool = False,
+) -> list[Assignment]:
+    statement = select(Assignment).order_by(Assignment.id)
+    if assignment_ids is None:
+        statement = statement.where(Assignment.ended_at.is_(None))
+    else:
+        statement = statement.where(Assignment.id.in_(assignment_ids))
+    assignments = list(db.scalars(statement))
+
+    if assignment_ids is not None and len(assignments) != len(assignment_ids):
+        if len(assignment_ids) == 1:
+            raise HTTPException(404, "Assignment not found.")
+        raise HTTPException(404, "One or more assignments were not found.")
+    if not assignments:
+        return []
+
+    locker_ids = sorted({assignment.locker_id for assignment in assignments})
+    lockers = list(
+        db.scalars(
+            select(Locker)
+            .where(Locker.id.in_(locker_ids))
+            .order_by(Locker.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    )
+    lockers_by_id = {locker.id: locker for locker in lockers}
+    if len(lockers_by_id) != len(locker_ids):
+        raise HTTPException(404, "Locker not found.")
+    for assignment in assignments:
+        db.refresh(assignment)
+        if assignment.ended_at is not None:
+            raise HTTPException(409, f"Assignment {assignment.id} has already ended.")
+
+    ended_at = datetime.now(UTC)
+    for assignment in assignments:
+        before = {
+            "student_id": assignment.student_id,
+            "locker_id": assignment.locker_id,
+            "started_at": assignment.started_at.isoformat(),
+            "ended_at": None,
+        }
+        assignment.ended_at = ended_at
+        after = {**before, "ended_at": ended_at.isoformat()}
+        record_event(
+            db,
+            actor,
+            "assignment.ended",
+            "assignment",
+            assignment.id,
+            before=before,
+            after=after,
+        )
+        notify_student(
+            db,
+            assignment.student_id,
+            "Locker assignment ended",
+            f"Your assignment to locker {lockers_by_id[assignment.locker_id].locker_number} has ended.",
+        )
+
+    _flush_or_conflict(db, "The assignments could not be ended due to a data conflict.")
+    for locker in lockers:
+        remaining_assignments = (
+            db.scalar(
+                select(func.count(Assignment.id)).where(
+                    Assignment.locker_id == locker.id,
+                    Assignment.ended_at.is_(None),
+                )
+            )
+            or 0
+        )
+        locker.status = (
+            LockerStatus.MAINTENANCE
+            if _has_open_repair(db, locker.id)
+            else (
+                LockerStatus.OCCUPIED
+                if remaining_assignments >= locker_capacity(locker.locker_type)
+                else LockerStatus.AVAILABLE
+            )
+        )
+
+    if bulk:
+        record_event(
+            db,
+            actor,
+            "assignment.bulk_ended",
+            "assignment_batch",
+            assignments[0].id,
+            before={"assignment_ids": [assignment.id for assignment in assignments]},
+            after={
+                "assignment_ids": [assignment.id for assignment in assignments],
+                "ended_at": ended_at.isoformat(),
+            },
+        )
+    _commit_or_conflict(db, "The assignments could not be ended due to a data conflict.")
+    for assignment in assignments:
+        db.refresh(assignment)
+    return assignments
 
 
 @router.get("/health", tags=["health"])
@@ -327,9 +433,16 @@ def create_assignment(
     return assignment
 
 
-@router.get("/assignments", response_model=list[AssignmentRead], tags=["assignments"])
+@router.get(
+    "/assignments",
+    summary="List assignments with filters",
+    response_model=list[AssignmentRead],
+    tags=["assignments"],
+)
 def list_assignments(
     active_only: bool = Query(default=True),
+    student_id: int | None = Query(default=None, gt=0),
+    locker_id: int | None = Query(default=None, gt=0),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     user: User = Depends(current_user),
@@ -340,6 +453,10 @@ def list_assignments(
         statement = statement.where(Assignment.student_id == user.student_id)
     elif user.role != Role.ADMIN:
         raise HTTPException(403, "Assignment access denied.")
+    if student_id is not None:
+        statement = statement.where(Assignment.student_id == student_id)
+    if locker_id is not None:
+        statement = statement.where(Assignment.locker_id == locker_id)
     if active_only:
         statement = statement.where(Assignment.ended_at.is_(None))
     return list(db.scalars(statement.offset(offset).limit(limit)))
@@ -353,51 +470,7 @@ def list_assignments(
 def end_assignment(
     assignment_id: int, admin: User = Depends(admin_user), db: Session = Depends(get_db)
 ) -> Assignment:
-    assignment = db.get(Assignment, assignment_id)
-    if assignment is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
-    locker = db.scalar(
-        select(Locker)
-        .where(Locker.id == assignment.locker_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    db.refresh(assignment)
-    if assignment.ended_at is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Assignment has already ended."
-        )
-
-    assignment.ended_at = datetime.now(UTC)
-    remaining_assignments = (
-        db.scalar(
-            select(func.count(Assignment.id)).where(
-                Assignment.locker_id == locker.id,
-                Assignment.ended_at.is_(None),
-                Assignment.id != assignment.id,
-            )
-        )
-        or 0
-    )
-    locker.status = (
-        LockerStatus.MAINTENANCE
-        if _has_open_repair(db, locker.id)
-        else (
-            LockerStatus.OCCUPIED
-            if remaining_assignments >= locker_capacity(locker.locker_type)
-            else LockerStatus.AVAILABLE
-        )
-    )
-    record_event(db, admin, "assignment.ended", "assignment", assignment.id)
-    notify_student(
-        db,
-        assignment.student_id,
-        "Locker assignment ended",
-        f"Your assignment to locker {locker.locker_number} has ended.",
-    )
-    _commit_or_conflict(db, "The assignment could not be ended due to a data conflict.")
-    db.refresh(assignment)
-    return assignment
+    return _end_assignments(db, [assignment_id], admin)[0]
 
 
 @router.post(
@@ -534,6 +607,31 @@ def transfer_assignment(
     _commit_or_conflict(db, "The assignment could not be transferred due to a data conflict.")
     db.refresh(new_assignment)
     return new_assignment
+
+
+@router.post(
+    "/assignments/end-bulk",
+    summary="End multiple active assignments",
+    response_model=list[AssignmentRead],
+    tags=["assignments"],
+    responses={
+        401: {"description": "Authentication required"},
+        403: {"description": "Administrator access required"},
+        404: {"description": "An assignment was not found"},
+        409: {"description": "An assignment has already ended"},
+    },
+)
+def end_assignments_bulk(
+    payload: AssignmentBulkEnd,
+    admin: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+) -> list[Assignment]:
+    return _end_assignments(
+        db,
+        payload.assignment_ids,
+        admin,
+        bulk=True,
+    )
 
 
 def _has_open_repair(db, locker_id):
