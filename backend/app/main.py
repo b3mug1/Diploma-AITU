@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import router as auth_router
-from app.config import API_PREFIX, FRONTEND_ORIGINS
+from app.config import API_PREFIX, ENABLE_DOCS, FRONTEND_ORIGINS
 from app.exports import router as exports_router
 from app.insights import router as insights_router
 from app.registry_imports import router as import_router
@@ -15,6 +15,9 @@ app = FastAPI(
     title="Locker Management System API",
     description="Locker registries with admin editing, atomic CSV imports, audit and repair operations.",
     version="0.3.0",
+    docs_url="/docs" if ENABLE_DOCS else None,
+    redoc_url="/redoc" if ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
 
 app.add_middleware(
