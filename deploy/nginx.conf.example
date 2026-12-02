@@ -1,0 +1,54 @@
+# Place the limit_req_zone directive inside the nginx http {} context.
+limit_req_zone $binary_remote_addr zone=locker_login:10m rate=5r/m;
+
+upstream locker_api {
+    server 127.0.0.1:8000;
+}
+
+upstream locker_frontend {
+    server 127.0.0.1:8080;
+}
+
+server {
+    listen 80;
+    server_name locker.example.edu;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name locker.example.edu;
+
+    ssl_certificate /etc/letsencrypt/live/locker.example.edu/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/locker.example.edu/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 10m;
+
+    location = /api/v1/auth/login {
+        limit_req zone=locker_login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://locker_api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/ {
+        proxy_pass http://locker_api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://locker_frontend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

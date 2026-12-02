@@ -63,7 +63,7 @@ Project tasks are tracked on the [YouTrack Agile board](https://nazarbek.youtrac
 
 ### Backend
 
-The FastAPI backend (`v0.3.0`) is in [`backend/`](backend/README.md). It covers student and locker registries and locker assignments, using SQLite locally and a configurable PostgreSQL URL. It includes administrator-only in-place registry editing (`PATCH /students/{id}`, `PATCH /lockers/{id}`), atomic create-only CSV imports with row-level error reporting (`POST /students/import`, `POST /lockers/import`), revocable bearer sessions, server-side roles, scoped repair workflows, in-app notifications, transactional audit events with `before`/`after` snapshots (`0004` migration), administrator summary and location reports, Alembic migrations (`0001`–`0004`), and Docker Compose support. Registry editing and CSV imports are available in the administrator web UI. Do not commit passwords, API keys, or personal data; use synthetic records during development.
+The FastAPI backend (`v0.3.0`) is in [`backend/`](backend/README.md). It covers student and locker registries and locker assignments, using SQLite locally and a configurable PostgreSQL URL. It includes administrator-only in-place registry editing (`PATCH /students/{id}`, `PATCH /lockers/{id}`), atomic create-only CSV imports, formula-safe CSV exports, server-side list search and filters, bulk assignment ending, revocable bearer sessions, server-side roles, scoped repair workflows, in-app notifications, transactional audit events with `before`/`after` snapshots, administrator summary and location reports, Alembic migrations, and Docker Compose support. Registry editing and CSV imports are available in the administrator web UI. Do not commit passwords, API keys, or personal data; use synthetic records during development.
 
 ### Verification and CI
 
@@ -136,3 +136,10 @@ docker compose -f docker-compose.prod.yml exec backend alembic current
 # Create or bootstrap administrator
 docker compose -f docker-compose.prod.yml exec backend python -m app.bootstrap
 ```
+
+### Exports, backups, and external Nginx
+
+The [backend guide](backend/README.md) documents administrator CSV exports,
+PostgreSQL backup/restore for the Compose `postgres_data` volume, and trusted
+proxy configuration. For external TLS termination, use
+[`deploy/nginx.conf.example`](deploy/nginx.conf.example).

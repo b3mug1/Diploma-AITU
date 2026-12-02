@@ -71,6 +71,28 @@ class AssignmentCreate(BaseModel):
     locker_id: int = Field(gt=0)
 
 
+class AssignmentBulkEnd(BaseModel):
+    assignment_ids: list[int] | None = Field(default=None, min_length=1)
+    all_active: bool = False
+
+    @field_validator("assignment_ids")
+    @classmethod
+    def unique_positive_ids(cls, values: list[int] | None) -> list[int] | None:
+        if values is None:
+            return values
+        if any(value <= 0 for value in values):
+            raise ValueError("Assignment IDs must be positive.")
+        if len(values) != len(set(values)):
+            raise ValueError("Assignment IDs must be unique.")
+        return values
+
+    @model_validator(mode="after")
+    def select_bulk_mode(self):
+        if self.all_active == (self.assignment_ids is not None):
+            raise ValueError("Provide assignment_ids or set all_active=true.")
+        return self
+
+
 class AssignmentTransfer(BaseModel):
     target_locker_id: int = Field(gt=0)
 
