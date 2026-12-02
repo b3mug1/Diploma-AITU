@@ -1,6 +1,6 @@
 """Repair lifecycle; all mutations serialize on the associated locker row."""
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
@@ -173,7 +173,7 @@ def transition_repair(
         if not payload.resolution or not payload.resolution.strip():
             raise HTTPException(422, "A repair outcome or cancellation reason is required.")
         repair.resolution = payload.resolution.strip()
-        repair.closed_at = datetime.now(UTC)
+        repair.closed_at = datetime.now(timezone.utc)
         if locker.status == LockerStatus.MAINTENANCE:
             active_assignments = (
                 db.scalar(

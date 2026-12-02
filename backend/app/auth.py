@@ -1,7 +1,7 @@
 """Authentication and administrator-managed accounts (no public registration)."""
 
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
@@ -34,7 +34,7 @@ def login(payload: Login, response: Response, db: Session = Depends(get_db)):
     valid = verify_password(payload.password, user.password_hash if user else DUMMY_HASH)
     if not valid or not user or not user.is_active:
         raise HTTPException(401, "Invalid credentials.", headers={"WWW-Authenticate": "Bearer"})
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
     token = secrets.token_urlsafe(32)
     expires_at = now + timedelta(hours=SESSION_HOURS)

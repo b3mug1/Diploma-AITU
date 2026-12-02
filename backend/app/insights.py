@@ -1,6 +1,6 @@
 """User notifications, administrator audit history, and aggregate reports."""
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
@@ -42,7 +42,7 @@ def read_notification(
     if notification is None:
         raise HTTPException(404, "Notification not found.")
     if notification.read_at is None:
-        notification.read_at = datetime.now(UTC)
+        notification.read_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(notification)
     return notification
@@ -76,7 +76,7 @@ def report_summary(admin: User = Depends(admin_user), db: Session = Depends(get_
     total = db.scalar(select(func.count(Assignment.id))) or 0
     students = db.scalar(select(func.count(Student.id))) or 0
     return AdminReport(
-        generated_at=datetime.now(UTC),
+        generated_at=datetime.now(timezone.utc),
         lockers_total=lockers_total,
         lockers_by_status=[
             StatusCount(status=status.value, count=counts.get(status, 0)) for status in LockerStatus
