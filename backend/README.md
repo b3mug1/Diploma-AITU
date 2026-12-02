@@ -47,21 +47,25 @@ All routes use `/api/v1` by default (`API_PREFIX` locally).
 | GET | `/auth/me` | Current authenticated account |
 | POST | `/auth/logout` | Revoke current session; 204 response |
 | POST | `/auth/change-password` | Current user; requires current and new password, revokes all sessions |
-| POST, GET | `/users` | Administrator creates/lists accounts |
+| POST, GET | `/users` | Administrator creates/lists accounts; list filters: `q`, `role`, `is_active` |
 | POST | `/users/{id}/deactivate` | Administrator; revokes all sessions; cannot deactivate self |
 | POST | `/users/{id}/activate` | Administrator; restore a deactivated account |
 | POST | `/users/{id}/reset-password` | Administrator; set another user's password and revoke their sessions |
-| POST, GET | `/students` | Administrator registry |
+| POST, GET | `/students` | Administrator registry; list search: `q` |
+| GET | `/students/export` | Administrator-only UTF-8 CSV (`student_code`, `full_name`) |
 | PATCH | `/students/{id}` | Administrator; edit code/name in place |
 | POST | `/students/import` | Administrator; atomic, create-only CSV import |
-| POST, GET | `/lockers` | Administrator registry; optional `?status=available` |
+| POST, GET | `/lockers` | Administrator registry; list filters: `q`, exact `location`, `status` |
+| GET | `/lockers/export` | Administrator-only UTF-8 CSV (`locker_number`, `location`, `status`) |
 | PATCH | `/lockers/{id}` | Administrator; edit number/location/block/floor/type in place |
 | POST | `/lockers/import` | Administrator; atomic, create-only CSV import |
 | GET | `/lockers/{id}` | Administrator; student for an assigned or personally reported locker; technician for a locker linked to an assigned request |
 | PATCH | `/lockers/{id}/status` | Administrator; assignment and repair guards |
 | POST | `/assignments` | Administrator; only available lockers with no active repair |
-| GET | `/assignments` | Administrator: all; student: own; technician: denied |
+| GET | `/assignments` | Administrator: all; student: own; technician: denied; filters: `student_id`, `locker_id` |
+| GET | `/assignments/export` | Administrator-only UTF-8 CSV; `active_only=true` by default |
 | POST | `/assignments/{id}/end` | Administrator; releases locker or holds it for open repair |
+| POST | `/assignments/end-bulk` | Administrator; atomically end the listed active assignments |
 | POST | `/assignments/{id}/transfer` | Administrator; atomically moves active assignment to another available locker |
 | POST | `/repairs` | Student: currently assigned locker only; administrator: any locker |
 | GET | `/repairs`, `/repairs/{id}` | Administrator: all; student: own reports; technician: assigned reports |
@@ -75,6 +79,13 @@ All routes use `/api/v1` by default (`API_PREFIX` locally).
 
 List endpoints accept `offset` (>=0), `limit` (1–100, default 50).
 `/assignments` defaults to `active_only=true`; `/repairs` accepts a `status` filter.
+Student and locker `q` searches are case-insensitive partial matches; `/users?q=`
+searches usernames. Search metacharacters `%` and `_` are treated literally.
+`/lockers?location=` is an exact location filter, and its
+existing `status` filter remains available. User filters accept `role=admin`,
+`role=student`, or `role=technician`, plus `is_active=true|false`. Assignment
+filters may be combined and are also applied to a student's own visible
+assignments.
 Student users require a unique `student_id` referencing the student registry;
 admin and technician accounts must not have a student link. No GPA, social status,
 or automatic allocation rules are implemented.
@@ -92,6 +103,33 @@ notifications. Audit events record successful registry, assignment, repair and
 account changes in the same transaction as the change. They include the actor,
 action, entity and time; login and notification reads are outside this
 business-event history.
+
+CSV exports use UTF-8 with a BOM for spreadsheet compatibility. Cells beginning
+with `=`, `+`, `-`, `@`, tab, or carriage return are prefixed with a single quote
+to prevent spreadsheet formula interpretation. Student and locker exports
+contain only the documented registry columns; assignment export includes linked
+student and locker details, with `active_only=false` to include history.
+
+To end several assignments at semester/year end, send the active assignment IDs
+in one request. The operation rejects the whole request if an ID is missing or
+already ended; it records an `assignment.ended` event with `before`/`after`
+snapshots for every assignment, plus a summary `assignment.bulk_ended` event.
+It notifies each student with an active account in the same transaction. To end
+all active assignments instead of selecting IDs, use `{"all_active":true}`:
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/v1/assignments/end-bulk \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"assignment_ids":[12,13,14]}'
+# Or end every currently active assignment:
+curl -X POST http://127.0.0.1:8000/api/v1/assignments/end-bulk \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"all_active":true}'
+```
+
+The response is the list of ended assignments. A locker with an active repair is
+put in `maintenance`; otherwise its status reflects any remaining active
+assignments and available capacity.
 
 Reports are live aggregates with no student names. Occupancy rate is occupied
 lockers divided by all lockers, multiplied by 100; an empty registry returns 0.
@@ -317,3 +355,76 @@ permissions policy. The baseline has no password recovery, MFA, institutional SS
 tamper-resistant audit storage, or automated allocation. Student and
 technician workflows currently use the API; the web UI is the administrator
 registry with login/logout. Business validation and approval remain external work.
+
+### PostgreSQL backup and restore
+
+Back up the live database with `pg_dump` from the Compose database container;
+this makes a portable logical archive instead of copying a live PostgreSQL data
+directory. The archive is stored on the host, outside the `postgres_data` volume:
+the Compose service is named `db` in both compose files.
+
+```sh
+mkdir -p backups
+docker compose -f docker-compose.prod.yml exec -T db \
+  pg_dump -U locker -d locker_management -Fc \
+  > "backups/locker_$(date +%F_%H%M%S).dump"
+```
+
+For a daily off-host backup, create a protected destination on mounted
+off-site storage and add a cron entry (replace the paths and deployment user):
+
+```cron
+0 2 * * * cd /srv/diploma-aitu && docker compose -f docker-compose.prod.yml exec -T db pg_dump -U locker -d locker_management -Fc > /mnt/offsite/locker_$(date +\%F_\%H\%M).dump
+```
+
+To restore, select the intended archive, stop API writers, recreate the database,
+and stream the archive back into PostgreSQL. This replaces the current database;
+verify the archive and take a fresh backup before running these commands:
+
+```sh
+docker compose -f docker-compose.prod.yml stop backend migrate
+docker compose -f docker-compose.prod.yml exec -T db \
+  dropdb --if-exists -U locker locker_management
+docker compose -f docker-compose.prod.yml exec -T db \
+  createdb -U locker locker_management
+docker compose -f docker-compose.prod.yml exec -T db \
+  pg_restore --exit-on-error --no-owner -U locker -d locker_management \
+  < backups/locker_YYYY-MM-DD_HHMMSS.dump
+```
+
+If the restored archive predates the current schema, run
+`docker compose -f docker-compose.prod.yml run --rm --no-deps backend alembic upgrade head`
+after restoring and before starting the API. Then start the API with
+`docker compose -f docker-compose.prod.yml up -d backend`. Keep backups
+encrypted and access-controlled, retain copies off-host, and periodically test
+restoration in a separate environment. Do not copy `postgres_data` while
+PostgreSQL is running as a substitute for a database backup.
+
+### External Nginx TLS reverse proxy
+
+[`../deploy/nginx.conf.example`](../deploy/nginx.conf.example) is a TLS-ready
+site template for deployments where Nginx terminates HTTPS and proxies API and
+frontend traffic to loopback services. It redirects port 80 to HTTPS, enables
+TLS 1.2/1.3 and HSTS, permits 10 MiB request bodies (CSV import itself is capped
+at 1 MiB), and sets `Host`, `X-Real-IP`, `X-Forwarded-For`, and
+`X-Forwarded-Proto` at the trusted edge. Replace the hostname and certificate
+paths. It assumes the API and frontend are reachable at `127.0.0.1:8000` and
+`127.0.0.1:8080`; publish those ports on loopback only, never on a public
+interface.
+
+Uvicorn ignores forwarded headers by default in the shipped container command.
+If the backend needs HTTPS client scheme or client IP information, enable proxy
+headers only when all direct backend access is restricted to the trusted Nginx
+peer. Override its command with the actual peer IP/CIDR observed by the backend,
+for example (use the concrete Nginx peer address/subnet for the deployment;
+never use `*`):
+
+```sh
+uvicorn app.main:app --host 0.0.0.0 --port 8000 \
+  --proxy-headers --forwarded-allow-ips=127.0.0.1
+```
+
+Do not use `--forwarded-allow-ips=*` on a reachable backend. When Nginx is
+behind a load balancer, configure Nginx real-IP handling only for that
+load-balancer's trusted IP ranges and use the Nginx-to-backend peer address in
+Uvicorn's allow list.
