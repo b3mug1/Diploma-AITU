@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models import Role, User
-from app.security import hash_password
+from app.security import hash_password, login_limiter
 
 
 @pytest.fixture
@@ -64,9 +64,11 @@ def client(db_factory):
         with db_factory() as db:
             yield db
 
+    login_limiter.clear()
     app.dependency_overrides[get_db] = override
     with TestClient(app) as client:
         yield client
+    login_limiter.clear()
     app.dependency_overrides.clear()
 
 
