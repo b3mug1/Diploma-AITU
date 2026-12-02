@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from app.activity import record_event
 from app.config import SESSION_HOURS
 from app.database import get_db
-from app.models import AuthSession, Student, User
-from app.routes import _commit_or_conflict
+from app.models import AuthSession, Role, Student, User
+from app.routes import _commit_or_conflict, _literal_contains
 from app.schemas import Login, PasswordChange, PasswordReset, TokenRead, UserCreate, UserRead
 from app.security import (
     admin_user,
@@ -105,13 +105,32 @@ def create_user(
     return user
 
 
-@router.get("/users", response_model=list[UserRead], dependencies=[Depends(admin_user)])
+@router.get(
+    "/users",
+    summary="List users with search and filters",
+    response_model=list[UserRead],
+    dependencies=[Depends(admin_user)],
+    responses={
+        401: {"description": "Authentication required"},
+        403: {"description": "Administrator access required"},
+    },
+)
 def users(
+    q: str | None = Query(default=None, max_length=64),
+    role: Role | None = None,
+    is_active: bool | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    return list(db.scalars(select(User).order_by(User.id).offset(offset).limit(limit)))
+    statement = select(User).order_by(User.id)
+    if q:
+        statement = statement.where(User.username.ilike(f"%{_literal_contains(q)}%", escape="\\"))
+    if role is not None:
+        statement = statement.where(User.role == role)
+    if is_active is not None:
+        statement = statement.where(User.is_active.is_(is_active))
+    return list(db.scalars(statement.offset(offset).limit(limit)))
 
 
 @router.post("/users/{user_id}/deactivate", response_model=UserRead)

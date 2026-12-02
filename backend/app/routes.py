@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -78,18 +78,33 @@ def create_student(
     return student
 
 
+def _literal_contains(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get(
     "/students",
+    summary="List and search students",
     response_model=list[StudentRead],
     tags=["students"],
     dependencies=[Depends(admin_user)],
 )
 def list_students(
+    q: str | None = Query(default=None, max_length=200),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
 ) -> list[Student]:
-    return list(db.scalars(select(Student).order_by(Student.id).offset(offset).limit(limit)))
+    statement = select(Student).order_by(Student.id)
+    if q:
+        search = f"%{_literal_contains(q)}%"
+        statement = statement.where(
+            or_(
+                Student.student_code.ilike(search, escape="\\"),
+                Student.full_name.ilike(search, escape="\\"),
+            )
+        )
+    return list(db.scalars(statement.offset(offset).limit(limit)))
 
 
 @router.post(
@@ -112,12 +127,15 @@ def create_locker(
 
 @router.get(
     "/lockers",
+    summary="List and filter lockers",
     response_model=list[LockerRead],
     tags=["lockers"],
     dependencies=[Depends(admin_user)],
 )
 def list_lockers(
     locker_status: LockerStatus | None = Query(default=None, alias="status"),
+    q: str | None = Query(default=None, max_length=200),
+    location: str | None = Query(default=None, max_length=200),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -125,6 +143,16 @@ def list_lockers(
     statement = select(Locker).order_by(Locker.id)
     if locker_status is not None:
         statement = statement.where(Locker.status == locker_status)
+    if q:
+        search = f"%{_literal_contains(q)}%"
+        statement = statement.where(
+            or_(
+                Locker.locker_number.ilike(search, escape="\\"),
+                Locker.location.ilike(search, escape="\\"),
+            )
+        )
+    if location:
+        statement = statement.where(Locker.location == location)
     return list(db.scalars(statement.offset(offset).limit(limit)))
 
 
