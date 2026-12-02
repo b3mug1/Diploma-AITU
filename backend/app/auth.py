@@ -1,9 +1,10 @@
 """Authentication and administrator-managed accounts (no public registration)."""
 
+import ipaddress
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from app.security import (
     bearer,
     current_user,
     hash_password,
+    login_limiter,
     token_digest,
     verify_password,
 )
@@ -28,12 +30,45 @@ router = APIRouter(tags=["auth"])
 DUMMY_HASH = hash_password(secrets.token_urlsafe(32))
 
 
+_TRUSTED_PROXY_NETWORKS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("::1/128"),
+)
+
+
+def _client_ip(request: Request) -> str:
+    peer = request.client.host if request.client else "unknown"
+    try:
+        peer_addr = ipaddress.ip_address(peer)
+        is_trusted_proxy = any(peer_addr in net for net in _TRUSTED_PROXY_NETWORKS)
+    except ValueError:
+        is_trusted_proxy = False
+    if is_trusted_proxy:
+        forwarded = request.headers.get("x-real-ip")
+        if forwarded:
+            return forwarded.strip()
+    return peer
+
+
 @router.post("/auth/login", response_model=TokenRead)
-def login(payload: Login, response: Response, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.username == payload.username.lower()))
+def login(payload: Login, request: Request, response: Response, db: Session = Depends(get_db)):
+    username = payload.username.lower()
+    user_key = f"login:user:{username}"
+    ip_key = f"login:ip:{_client_ip(request)}"
+    login_limiter.check(user_key)
+    login_limiter.check(ip_key)
+
+    user = db.scalar(select(User).where(User.username == username))
     valid = verify_password(payload.password, user.password_hash if user else DUMMY_HASH)
     if not valid or not user or not user.is_active:
+        login_limiter.record_failure(user_key)
+        login_limiter.record_failure(ip_key)
         raise HTTPException(401, "Invalid credentials.", headers={"WWW-Authenticate": "Bearer"})
+    login_limiter.reset(user_key)
+    login_limiter.reset(ip_key)
     now = datetime.now(timezone.utc)
     db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
     token = secrets.token_urlsafe(32)
@@ -67,8 +102,12 @@ def change_password(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    pw_key = f"change_pw:user:{user.id}"
+    login_limiter.check(pw_key)
     if not verify_password(payload.current_password, user.password_hash):
+        login_limiter.record_failure(pw_key)
         raise HTTPException(400, "Current password is incorrect.")
+    login_limiter.reset(pw_key)
     if verify_password(payload.new_password, user.password_hash):
         raise HTTPException(400, "New password must differ from the current password.")
     user.password_hash = hash_password(payload.new_password)

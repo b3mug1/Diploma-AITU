@@ -72,7 +72,7 @@ class AssignmentCreate(BaseModel):
 
 
 class AssignmentBulkEnd(BaseModel):
-    assignment_ids: list[int] | None = Field(default=None, min_length=1)
+    assignment_ids: list[int] | None = Field(default=None, min_length=1, max_length=500)
     all_active: bool = False
 
     @field_validator("assignment_ids")
