@@ -100,3 +100,10 @@ nav .selected .nav-badge { background: #173e32; color: #d1e69c; }
 .audit-diff-note, .audit-diff-empty { color: #7b857a; font-size: 10px; }
 .import-errors { max-height: 220px; overflow: auto; border: 1px solid #e7d3cc; border-radius: 8px; }
 .import-errors th, .import-errors td { font-size: 10px; padding: 8px 10px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.modal-actions .submit { width: auto; margin-top: 0; }
+.confirm-list { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 8px; font-size: 11px; }
+.confirm-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; background: #f8f9f5; border-radius: 6px; }
+.confirm-list li b { color: #294234; }
+.select-cell { width: 44px; text-align: center; }
+.select-cell input { width: 16px; height: 16px; accent-color: #173e32; cursor: pointer; }

@@ -54,6 +54,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [lockerFilter, setLockerFilter] = useState('');
   const [dialog, setDialog] = useState(null);
   const [importErrors, setImportErrors] = useState(null);
+  const [selected, setSelected] = useState([]);
 
   function openDialog(next) {
     setImportErrors(null);
@@ -62,9 +63,11 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     setDialog(next);
   }
 
-  async function load() {
-    setLoading(true);
-    setError('');
+  async function load({ quiet = false } = {}) {
+    if (!quiet) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [lockers, students, assignments, repairs, users] = await Promise.all([
         listAll('/lockers'),
@@ -74,18 +77,19 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         listAll('/users'),
       ]);
       setData({ lockers, students, assignments, repairs, users });
+      setSelected((current) => current.filter((id) => assignments.some((item) => item.id === id && !item.ended_at)));
       return true;
     } catch (e) {
-      setError(`Не удалось загрузить данные. ${e.message}`);
+      if (!quiet) setError(`Не удалось загрузить данные. ${e.message}`);
       return false;
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }
 
   useEffect(() => { load(); }, []);
 
-  async function save(path, body, method = 'POST') {
+  async function save(path, body, method = 'POST', successMessage = 'Изменения сохранены.') {
     setBusy(true);
     setError('');
     setNotice('');
@@ -93,9 +97,12 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       await request(path, { method, body });
       setDialog(null);
       const refreshed = await load();
-      setNotice(refreshed ? 'Изменения сохранены.' : 'Изменения сохранены, но список не обновился. Нажмите «Обновить».');
+      setNotice(refreshed ? successMessage : `${successMessage} Список не обновился — нажмите «Обновить».`);
     } catch (e) {
       setError(e.message);
+      // A conflict usually means the registry changed meanwhile; refresh the
+      // available lockers so the confirmation dialog shows current data.
+      if (e.status === 409) await load({ quiet: true });
     } finally {
       setBusy(false);
     }
@@ -161,6 +168,26 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         full_name: values.full_name.trim(),
         student_code: values.student_code.trim(),
       }, 'PATCH');
+    } else if (dialog?.type === 'transfer-assignment') {
+      if (!values.target_locker_id) {
+        setError('Выберите свободный шкафчик для переноса.');
+        return;
+      }
+      await save(
+        `/assignments/${dialog.assignment.id}/transfer`,
+        { target_locker_id: Number(values.target_locker_id) },
+        'POST',
+        'Назначение перенесено.',
+      );
+    } else if (dialog?.type === 'end-bulk') {
+      const ids = dialog.assignmentIds;
+      if (!ids.length) return;
+      await save(
+        '/assignments/end-bulk',
+        { assignment_ids: ids },
+        'POST',
+        `Завершено назначений: ${ids.length}.`,
+      );
     } else if (dialog?.type === 'import-csv') {
       const file = event.currentTarget.elements?.file?.files?.[0] ?? values.file;
       if (!file || !file.size) {
@@ -193,6 +220,21 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     await save(`/users/${account.id}/deactivate`, undefined);
   }
 
+  function toggleSelected(id) {
+    setSelected((current) => (
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    ));
+  }
+
+  function toggleSelectedPage() {
+    const ids = selectableAssignments.map((item) => item.id);
+    setSelected((current) => (
+      ids.every((id) => current.includes(id))
+        ? current.filter((id) => !ids.includes(id))
+        : [...new Set([...current, ...ids])]
+    ));
+  }
+
   const lockerById = useMemo(() => Object.fromEntries(data.lockers.map((item) => [item.id, item])), [data.lockers]);
   const studentById = useMemo(() => Object.fromEntries(data.students.map((item) => [item.id, item])), [data.students]);
   const userById = useMemo(() => Object.fromEntries(data.users.map((item) => [item.id, item])), [data.users]);
@@ -212,6 +254,9 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     return text.toLocaleLowerCase().includes(search.toLocaleLowerCase());
   });
 
+  const selectableAssignments = tab === 'assignments' ? rows.filter((item) => !item.ended_at) : [];
+  const allSelected = selectableAssignments.length > 0 && selectableAssignments.every((item) => selected.includes(item.id));
+
   const title = tabs.find((item) => item.id === tab)?.label || 'Шкафчики';
   const createLabel = { lockers: 'Добавить шкафчик', students: 'Добавить студента', assignments: 'Назначить шкафчик', users: 'Создать аккаунт' };
 
@@ -219,7 +264,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
       title={title} subtitle="Администрирование реестров, назначений и заявок на ремонт."
-      navigation={tabs} activeTab={tab} onTabChange={(next) => { setTab(next); setSearch(''); }}
+      navigation={tabs} activeTab={tab} onTabChange={(next) => { setTab(next); setSearch(''); setSelected([]); }}
     >
       <section className="stats" aria-label="Сводка реестра">
         {[
@@ -238,9 +283,10 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         <div className="registry-head">
           <div><h2>{title}</h2><p>Данные обновляются из защищённого API.</p></div>
           <div className="head-actions">
-            <button className="secondary" disabled={loading || busy} onClick={load}>↻ Обновить</button>
+            <button className="secondary" disabled={loading || busy} onClick={() => load()}>↻ Обновить</button>
             {createLabel[tab] && <button disabled={loading || busy} onClick={() => openDialog(tab)}>+ {createLabel[tab]}</button>}
             {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>Импорт CSV</button>}
+            {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>Завершить выбранные{selected.length > 0 ? ` (${selected.length})` : ''}</button>}
           </div>
         </div>
         <div className="toolbar">
@@ -255,8 +301,8 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           {tab === 'students' && <table><thead><tr><th>Студент</th><th>Код</th><th>Активные шкафчики</th><th>Действия</th></tr></thead><tbody>
             {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{activeAssignments.filter((a) => a.student_id === item.id).length}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>Изменить</button></td></tr>)}
           </tbody></table>}
-          {tab === 'assignments' && <table><thead><tr><th>Шкафчик</th><th>Студент</th><th>Дата начала</th><th>Состояние</th><th></th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? 'Завершено' : 'Активно'}</span></td><td>{!item.ended_at && <button className="text-button" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>Завершить</button>}</td></tr>)}
+          {tab === 'assignments' && <table><thead><tr><th className="select-cell"><input type="checkbox" aria-label="Выбрать все активные назначения" checked={allSelected} disabled={busy || selectableAssignments.length === 0} onChange={toggleSelectedPage} /></th><th>Шкафчик</th><th>Студент</th><th>Дата начала</th><th>Состояние</th><th></th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={`Выбрать назначение #${item.id}`} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? 'Завершено' : 'Активно'}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>Передать</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>Завершить</button></>}</td></tr>)}
           </tbody></table>}
           {tab === 'repairs' && <table><thead><tr><th>Заявка</th><th>Шкафчик</th><th>Описание</th><th>Заявитель</th><th>Техник</th><th>Статус</th><th>Действия</th></tr></thead><tbody>
             {rows.map((item) => <tr key={item.id}><td>#{item.id}<small className="table-subtext">{formatDate(item.created_at)}</small></td><td>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</td><td className="description-cell">{item.description}</td><td>{userById[item.reporter_id]?.username || `#${item.reporter_id}`}</td><td>{userById[item.technician_id]?.username || 'Не назначен'}</td><td><StatusBadge status={item.status} /></td><td className="action-cell">{['open', 'assigned'].includes(item.status) && activeTechnicians.length > 0 && <button className="text-button" disabled={busy} onClick={() => setDialog({ type: 'assign-repair', repair: item })}>{item.technician_id ? 'Переназначить' : 'Назначить'}</button>}{['open', 'assigned', 'in_progress'].includes(item.status) && <button className="text-button danger-text" disabled={busy} onClick={() => setDialog({ type: 'cancel-repair', repair: item })}>Закрыть</button>}</td></tr>)}
@@ -291,6 +337,15 @@ function LockerFields({ locker = {} }) {
 function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, busy, error, importErrors, onClose, onSubmit }) {
   const [role, setRole] = useState('student');
   const isRepair = typeof dialog === 'object';
+  const lockerName = (id) => data.lockers.find((item) => item.id === id)?.locker_number || `#${id}`;
+  const studentName = (id) => data.students.find((item) => item.id === id)?.full_name || `#${id}`;
+  const transferAssignment = dialog?.type === 'transfer-assignment' ? dialog.assignment : null;
+  const transferTargets = transferAssignment
+    ? availableLockers.filter((item) => item.id !== transferAssignment.locker_id)
+    : [];
+  const bulkAssignments = dialog?.type === 'end-bulk'
+    ? dialog.assignmentIds.map((id) => data.assignments.find((item) => item.id === id)).filter(Boolean)
+    : [];
   let title = { lockers: 'Новый шкафчик', students: 'Новый студент', assignments: 'Назначить шкафчик', users: 'Создать учётную запись' }[dialog];
   if (dialog?.type === 'edit-locker') title = `Изменить шкафчик: ${dialog.locker.locker_number}`;
   if (dialog?.type === 'edit-student') title = `Изменить студента: ${dialog.student.full_name}`;
@@ -298,6 +353,9 @@ function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, 
   if (dialog?.type === 'assign-repair') title = `Назначить технику · заявка #${dialog.repair.id}`;
   if (dialog?.type === 'cancel-repair') title = `Закрыть заявку #${dialog.repair.id}`;
   if (dialog?.type === 'reset-password') title = `Сбросить пароль: ${dialog.account.username}`;
+  if (dialog?.type === 'transfer-assignment') title = `Передать назначение · шкафчик ${lockerName(transferAssignment.locker_id)}`;
+  if (dialog?.type === 'end-bulk') title = 'Завершить выбранные назначения';
+  const isConfirmation = dialog?.type === 'transfer-assignment' || dialog?.type === 'end-bulk';
 
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -322,7 +380,21 @@ function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, 
                 <tbody>{importErrors.map((item, index) => <tr key={`${item.row}-${item.field}-${index}`}><td>{item.row}</td><td>{item.field}</td><td>{item.message}</td></tr>)}</tbody></table>
             </div>}
           </>}
-          {dialog === 'assignments' && (!data.students.length || !availableLockers.length) ? <button className="submit" disabled>Нет данных для назначения</button> : <button className="submit" disabled={busy || (isRepair && dialog.type === 'assign-repair' && !activeTechnicians.length)}>{busy ? 'Сохраняем…' : dialog?.type === 'import-csv' ? 'Импортировать' : 'Сохранить'}</button>}
+          {dialog?.type === 'transfer-assignment' && <>
+            <p className="form-hint">Студент: {studentName(transferAssignment.student_id)}. Текущий шкафчик: {lockerName(transferAssignment.locker_id)}. Текущее назначение завершится, для нового шкафчика будет создано новое.</p>
+            <label>Новый свободный шкафчик<select name="target_locker_id" required defaultValue=""><option value="" disabled>Выберите шкафчик</option>{transferTargets.map((item) => <option key={item.id} value={item.id}>{item.locker_number} · {item.location || 'Расположение не указано'}</option>)}</select></label>
+            {transferTargets.length === 0 && <p className="form-hint">Свободных шкафчиков нет. Освободите шкафчик или завершите текущее назначение.</p>}
+          </>}
+          {dialog?.type === 'end-bulk' && <>
+            <p className="form-hint">Будут завершены выбранные назначения: {bulkAssignments.length}. Шкафчики освободятся, действие нельзя отменить.</p>
+            <ul className="confirm-list">
+              {bulkAssignments.map((item) => <li key={item.id}><span>{studentName(item.student_id)}</span><b>{lockerName(item.locker_id)}</b></li>)}
+            </ul>
+          </>}
+          {dialog === 'assignments' && (!data.students.length || !availableLockers.length) ? <button className="submit" disabled>Нет данных для назначения</button> : isConfirmation ? <div className="modal-actions">
+            <button type="button" className="secondary" onClick={onClose}>Отмена</button>
+            <button className="submit" disabled={busy || (dialog.type === 'transfer-assignment' && transferTargets.length === 0)}>{busy ? 'Сохраняем…' : dialog.type === 'transfer-assignment' ? 'Подтвердить перенос' : 'Подтвердить завершение'}</button>
+          </div> : <button className="submit" disabled={busy || (isRepair && dialog.type === 'assign-repair' && !activeTechnicians.length)}>{busy ? 'Сохраняем…' : dialog?.type === 'import-csv' ? 'Импортировать' : 'Сохранить'}</button>}
         </form>
       </section>
     </div>

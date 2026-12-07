@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminDashboard } from './AdminDashboard';
 import { importCsv, listAll, request } from '../api/api';
@@ -203,5 +203,140 @@ describe('AdminDashboard', () => {
     expect(row.textContent).toContain('3');
     expect(row.textContent).toContain('student_code');
     expect(screen.queryByText(/Импортировано записей/)).toBeNull();
+  });
+
+  it('transfers an active assignment to an available locker after confirmation', async () => {
+    const user = userEvent.setup();
+    const students = [{ id: 2, student_code: 'SYN-01', full_name: 'Student One' }];
+    const activeAssignment = { id: 10, student_id: 2, locker_id: 1, started_at: '2026-01-01T08:00:00Z', ended_at: null };
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'occupied' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'available' },
+      ],
+      students,
+      assignments: [activeAssignment],
+    });
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'available' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'occupied' },
+      ],
+      students,
+      assignments: [
+        { ...activeAssignment, ended_at: '2026-01-02T09:00:00Z' },
+        { id: 11, student_id: 2, locker_id: 2, started_at: '2026-01-02T09:00:00Z', ended_at: null },
+      ],
+    });
+    request.mockResolvedValueOnce({ id: 11, student_id: 2, locker_id: 2, started_at: '2026-01-02T09:00:00Z', ended_at: null });
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: /Назначения/ }));
+    await screen.findByText('Student One');
+
+    await user.click(screen.getByRole('button', { name: 'Передать' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('A-01');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Новый свободный шкафчик' }), '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Подтвердить перенос' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/assignments/10/transfer', {
+        method: 'POST',
+        body: { target_locker_id: 2 },
+      }),
+    );
+    expect(await screen.findByText(/Назначение перенесено/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('cancels the transfer confirmation without changing data', async () => {
+    const user = userEvent.setup();
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'occupied' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'available' },
+      ],
+      assignments: [{ id: 10, student_id: 2, locker_id: 1, started_at: '2026-01-01T08:00:00Z', ended_at: null }],
+    });
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: /Назначения/ }));
+    await screen.findByText('Student One');
+
+    await user.click(screen.getByRole('button', { name: 'Передать' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отмена' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('shows a transfer conflict error and keeps the confirmation open', async () => {
+    const user = userEvent.setup();
+    const lockers = [
+      { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'occupied' },
+      { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'available' },
+    ];
+    const assignments = [{ id: 10, student_id: 2, locker_id: 1, started_at: '2026-01-01T08:00:00Z', ended_at: null }];
+    mockInitialLists({ lockers, assignments });
+    mockInitialLists({ lockers: [lockers[0], { ...lockers[1], status: 'occupied' }], assignments });
+    request.mockRejectedValueOnce(Object.assign(new Error('Target locker is not available.'), { status: 409 }));
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: /Назначения/ }));
+    await screen.findByText('Student One');
+
+    await user.click(screen.getByRole('button', { name: 'Передать' }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Новый свободный шкафчик' }), '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Подтвердить перенос' }));
+
+    expect(await within(dialog).findByText('Target locker is not available.')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(/Назначение перенесено/)).toBeNull();
+  });
+
+  it('terminates the selected assignments in one bulk request', async () => {
+    const user = userEvent.setup();
+    const assignments = [
+      { id: 10, student_id: 2, locker_id: 1, started_at: '2026-01-01T08:00:00Z', ended_at: null },
+      { id: 11, student_id: 2, locker_id: 2, started_at: '2026-01-01T08:00:00Z', ended_at: null },
+    ];
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'occupied' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'available' },
+      ],
+      assignments,
+    });
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'available' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'available' },
+      ],
+      assignments: assignments.map((item) => ({ ...item, ended_at: '2026-01-02T09:00:00Z' })),
+    });
+    request.mockResolvedValueOnce(assignments.map((item) => ({ ...item, ended_at: '2026-01-02T09:00:00Z' })));
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: /Назначения/ }));
+    await screen.findAllByText('Student One');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать назначение #10' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать назначение #11' }));
+    await user.click(screen.getByRole('button', { name: 'Завершить выбранные (2)' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Будут завершены выбранные назначения: 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Подтвердить завершение' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/assignments/end-bulk', {
+        method: 'POST',
+        body: { assignment_ids: [10, 11] },
+      }),
+    );
+    expect(await screen.findByText(/Завершено назначений: 2/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
