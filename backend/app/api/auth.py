@@ -9,13 +9,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.activity import record_event
-from app.config import SESSION_HOURS
-from app.database import get_db
-from app.models import AuthSession, Role, Student, User
-from app.routes import _commit_or_conflict, _literal_contains
-from app.schemas import Login, PasswordChange, PasswordReset, TokenRead, UserCreate, UserRead
-from app.security import (
+from app.api.routes import _commit_or_conflict, _literal_contains
+from app.api.schemas import Login, PasswordChange, PasswordReset, TokenRead, UserCreate, UserRead
+from app.core.config import SESSION_HOURS
+from app.core.security import (
     admin_user,
     bearer,
     current_user,
@@ -24,6 +21,9 @@ from app.security import (
     token_digest,
     verify_password,
 )
+from app.db.database import get_db
+from app.db.models import AuthSession, Role, Student, User
+from app.services.activity import record_event
 
 router = APIRouter(tags=["auth"])
 # Equal-cost verification for unknown accounts, without storing a real password.

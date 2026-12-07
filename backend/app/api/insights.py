@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models import Assignment, AuditEvent, Locker, LockerStatus, Notification, Student, User
-from app.schemas import AdminReport, AuditEventRead, NotificationRead, StatusCount
-from app.security import admin_user, current_user
+from app.api.schemas import AdminReport, AuditEventRead, NotificationRead, StatusCount
+from app.core.security import admin_user, current_user
+from app.db.database import get_db
+from app.db.models import Assignment, AuditEvent, Locker, LockerStatus, Notification, Student, User
 
 router = APIRouter()
 

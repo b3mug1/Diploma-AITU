@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AuditEvent, Notification, Role, User
+from app.db.models import AuditEvent, Notification, Role, User
 
 
 def record_event(

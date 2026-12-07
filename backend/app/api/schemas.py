@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models import LockerBlock, LockerStatus, LockerType, RepairStatus, Role
+from app.db.models import LockerBlock, LockerStatus, LockerType, RepairStatus, Role
 
 
 class RegistryInput(BaseModel):

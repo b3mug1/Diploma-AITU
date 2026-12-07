@@ -2,7 +2,7 @@
 
 from sqlalchemy import func, select
 
-from app.models import Notification
+from app.db.models import Notification
 
 API = "/api/v1"
 

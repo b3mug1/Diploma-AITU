@@ -1,7 +1,7 @@
 """Transactional audit helpers; registry snapshots contain no account secrets."""
 
-from app.activity import record_event
-from app.models import Locker
+from app.db.models import Locker
+from app.services.activity import record_event
 
 
 def snapshot(record):

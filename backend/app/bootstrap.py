@@ -5,10 +5,10 @@ import os
 
 from sqlalchemy import select
 
-from app.database import SessionLocal
-from app.models import Role, User
-from app.schemas import UserCreate
-from app.security import hash_password
+from app.api.schemas import UserCreate
+from app.core.security import hash_password
+from app.db.database import SessionLocal
+from app.db.models import Role, User
 
 
 def main():

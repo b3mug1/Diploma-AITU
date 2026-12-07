@@ -3,13 +3,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.auth import router as auth_router
-from app.config import API_PREFIX, ENABLE_DOCS, FRONTEND_ORIGINS
-from app.exports import router as exports_router
-from app.insights import router as insights_router
-from app.registry_imports import router as import_router
-from app.repairs import router as repair_router
-from app.routes import router
+from app.api.auth import router as auth_router
+from app.api.exports import router as exports_router
+from app.api.insights import router as insights_router
+from app.api.registry_imports import router as import_router
+from app.api.repairs import router as repair_router
+from app.api.routes import router
+from app.core.config import API_PREFIX, ENABLE_DOCS, FRONTEND_ORIGINS
 
 app = FastAPI(
     title="Locker Management System API",

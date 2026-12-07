@@ -12,9 +12,9 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.config import LOGIN_RATE_LIMIT_ATTEMPTS, LOGIN_RATE_LIMIT_WINDOW_SECONDS
-from app.database import get_db
-from app.models import AuthSession, Role, User
+from app.core.config import LOGIN_RATE_LIMIT_ATTEMPTS, LOGIN_RATE_LIMIT_WINDOW_SECONDS
+from app.db.database import get_db
+from app.db.models import AuthSession, Role, User
 
 bearer = HTTPBearer(auto_error=False)
 

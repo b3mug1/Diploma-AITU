@@ -10,11 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.audit import record_change
-from app.database import get_db
-from app.models import Locker, Student, User
-from app.schemas import LockerCreate, StudentCreate
-from app.security import admin_user
+from app.api.schemas import LockerCreate, StudentCreate
+from app.core.security import admin_user
+from app.db.database import get_db
+from app.db.models import Locker, Student, User
+from app.services.audit import record_change
 
 router = APIRouter()
 MAX_BYTES = 1024 * 1024

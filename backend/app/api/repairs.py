@@ -6,9 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.activity import notify_admins, notify_user, record_event
-from app.database import get_db
-from app.models import (
+from app.api.routes import _commit_or_conflict, _flush_or_conflict
+from app.api.schemas import RepairAssign, RepairCreate, RepairRead, RepairTransition
+from app.core.security import admin_user, current_user
+from app.db.database import get_db
+from app.db.models import (
     Assignment,
     Locker,
     LockerStatus,
@@ -18,9 +20,7 @@ from app.models import (
     User,
     locker_capacity,
 )
-from app.routes import _commit_or_conflict, _flush_or_conflict
-from app.schemas import RepairAssign, RepairCreate, RepairRead, RepairTransition
-from app.security import admin_user, current_user
+from app.services.activity import notify_admins, notify_user, record_event
 
 router = APIRouter(prefix="/repairs", tags=["repairs"])
 ACTIVE_REPAIRS = (RepairStatus.OPEN, RepairStatus.ASSIGNED, RepairStatus.IN_PROGRESS)

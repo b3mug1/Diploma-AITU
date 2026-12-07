@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.database import get_db
-from app.models import Assignment, Locker, Student
-from app.security import admin_user
+from app.core.security import admin_user
+from app.db.database import get_db
+from app.db.models import Assignment, Locker, Student
 
 router = APIRouter()
 

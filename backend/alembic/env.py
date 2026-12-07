@@ -1,8 +1,8 @@
 """Versioned schema migrations using the application's database configuration."""
 
 from alembic import context
-from app import models  # noqa: F401
-from app.database import Base, engine
+from app.db import models  # noqa: F401
+from app.db.database import Base, engine
 
 metadata = Base.metadata
 if context.is_offline_mode():

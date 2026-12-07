@@ -7,21 +7,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.activity import notify_admins, notify_student, record_event
-from app.audit import record_change, snapshot
-from app.database import get_db
-from app.models import (
-    Assignment,
-    Locker,
-    LockerStatus,
-    RepairRequest,
-    RepairStatus,
-    Role,
-    Student,
-    User,
-    locker_capacity,
-)
-from app.schemas import (
+from app.api.schemas import (
     AssignmentBulkEnd,
     AssignmentCreate,
     AssignmentRead,
@@ -34,7 +20,21 @@ from app.schemas import (
     StudentRead,
     StudentUpdate,
 )
-from app.security import admin_user, current_user
+from app.core.security import admin_user, current_user
+from app.db.database import get_db
+from app.db.models import (
+    Assignment,
+    Locker,
+    LockerStatus,
+    RepairRequest,
+    RepairStatus,
+    Role,
+    Student,
+    User,
+    locker_capacity,
+)
+from app.services.activity import notify_admins, notify_student, record_event
+from app.services.audit import record_change, snapshot
 
 router = APIRouter()
 

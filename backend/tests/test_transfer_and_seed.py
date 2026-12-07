@@ -1,6 +1,6 @@
 """Tests for atomic locker transfers and idempotent synthetic demo seeding."""
 
-from app.models import Locker, LockerStatus
+from app.db.models import Locker, LockerStatus
 from app.seed import seed_demo_data
 
 
@@ -384,8 +384,8 @@ def test_transfer_rejects_technician_and_unauthenticated(client, admin):
 def test_seed_demo_data_without_admin_then_with_admin_and_partial_existing(db_factory):
     from sqlalchemy import delete, select
 
-    from app.models import Role, Student, User
-    from app.security import hash_password
+    from app.core.security import hash_password
+    from app.db.models import Role, Student, User
 
     with db_factory() as db:
         # Remove seeded fixture admin and pre-create one synthetic student
