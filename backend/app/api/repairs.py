@@ -26,6 +26,14 @@ router = APIRouter(prefix="/repairs", tags=["repairs"])
 ACTIVE_REPAIRS = (RepairStatus.OPEN, RepairStatus.ASSIGNED, RepairStatus.IN_PROGRESS)
 
 
+def _repair_snapshot(repair: RepairRequest) -> dict[str, str | int | None]:
+    return {
+        "status": repair.status.value,
+        "technician_id": repair.technician_id,
+        "closed_at": repair.closed_at.isoformat() if repair.closed_at else None,
+    }
+
+
 def lock_locker(db, locker_id):
     locker = db.scalar(
         select(Locker)
@@ -128,9 +136,18 @@ def assign_repair(
     technician = db.get(User, payload.technician_id)
     if not technician or technician.role != Role.TECHNICIAN or not technician.is_active:
         raise HTTPException(422, "Choose an active technician account.")
+    before = _repair_snapshot(repair)
     repair.technician_id = technician.id
     repair.status = RepairStatus.ASSIGNED
-    record_event(db, user, "repair.assigned", "repair", repair.id)
+    record_event(
+        db,
+        user,
+        "repair.assigned",
+        "repair",
+        repair.id,
+        before=before,
+        after=_repair_snapshot(repair),
+    )
     notify_user(
         db, technician.id, "Repair assigned", f"Repair request #{repair.id} is assigned to you."
     )
@@ -169,6 +186,7 @@ def transition_repair(
         raise HTTPException(409, "Invalid repair status transition.")
     if payload.status == RepairStatus.CANCELLED and user.role != Role.ADMIN:
         raise HTTPException(403, "Only administrators may cancel requests.")
+    before = _repair_snapshot(repair)
     if payload.status in (RepairStatus.RESOLVED, RepairStatus.CANCELLED):
         if not payload.resolution or not payload.resolution.strip():
             raise HTTPException(422, "A repair outcome or cancellation reason is required.")
@@ -189,7 +207,15 @@ def transition_repair(
                 else LockerStatus.AVAILABLE
             )
     repair.status = payload.status
-    record_event(db, user, "repair.status_changed", "repair", repair.id)
+    record_event(
+        db,
+        user,
+        "repair.status_changed",
+        "repair",
+        repair.id,
+        before=before,
+        after=_repair_snapshot(repair),
+    )
     if repair.reporter_id != user.id:
         notify_user(
             db,

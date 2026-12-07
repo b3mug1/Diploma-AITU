@@ -421,7 +421,19 @@ def create_assignment(
     )
     db.add(assignment)
     _flush_or_conflict(db, "Locker availability changed; refresh the registry and try again.")
-    record_event(db, admin, "assignment.created", "assignment", assignment.id)
+    record_event(
+        db,
+        admin,
+        "assignment.created",
+        "assignment",
+        assignment.id,
+        after={
+            "student_id": assignment.student_id,
+            "locker_id": assignment.locker_id,
+            "started_at": assignment.started_at.isoformat(),
+            "ended_at": None,
+        },
+    )
     notify_student(
         db,
         student.id,
