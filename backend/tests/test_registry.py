@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Assignment, AuditEvent, Locker, Student, User
+from app.db.models import Assignment, AuditEvent, Locker, Student, User
 
 API = "/api/v1"
 
@@ -417,7 +417,7 @@ def test_import_limits_and_media_type(client, admin):
 
 
 def test_import_late_conflict_rolls_back_all_rows_and_audit(client, admin, monkeypatch, db_factory):
-    from app import registry_imports
+    from app.api import registry_imports
 
     original = registry_imports.record_change
 

@@ -4,8 +4,9 @@ import importlib
 
 from fastapi.testclient import TestClient
 
-from app import config, main
-from app.security import login_limiter
+from app import main
+from app.core import config
+from app.core.security import login_limiter
 
 
 def test_login_rate_limits_repeated_failures_by_username_and_ip(client):

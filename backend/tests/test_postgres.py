@@ -91,7 +91,7 @@ def test_competing_csv_imports_are_atomic(client, admin, db_factory, registry, m
     from sqlalchemy import event, func, select
     from sqlalchemy.orm import Session
 
-    from app import models
+    from app.db import models
 
     model = getattr(models, model_name)
     barrier = Barrier(2)

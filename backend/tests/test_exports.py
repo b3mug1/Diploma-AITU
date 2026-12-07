@@ -48,9 +48,9 @@ def client():
     from sqlalchemy.orm import sessionmaker
     from sqlalchemy.pool import StaticPool
 
-    from app.database import Base, get_db
-    from app.models import Role, User
-    from app.security import hash_password
+    from app.core.security import hash_password
+    from app.db.database import Base, get_db
+    from app.db.models import Role, User
 
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
@@ -159,7 +159,7 @@ def test_export_assignments_admin_only(client):
     ],
 )
 def test_csv_value_sanitizer_prefixes_formula_markers(prefix, value):
-    from app.exports import _sanitize_csv_value
+    from app.api.exports import _sanitize_csv_value
 
     assert _sanitize_csv_value(value) == "'" + value
 

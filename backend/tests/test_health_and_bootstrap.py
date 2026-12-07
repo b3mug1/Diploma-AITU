@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app import bootstrap
-from app.models import Role, User
+from app.db.models import Role, User
 
 
 def test_health_and_readiness_endpoints(client):

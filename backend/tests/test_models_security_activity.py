@@ -2,9 +2,8 @@ import hashlib
 
 import pytest
 
-from app.activity import notify_admins, notify_student, notify_user, record_event
-from app.audit import record_change, snapshot
-from app.models import (
+from app.core.security import hash_password, token_digest, verify_password
+from app.db.models import (
     AuditEvent,
     Locker,
     LockerStatus,
@@ -15,7 +14,8 @@ from app.models import (
     User,
     locker_capacity,
 )
-from app.security import hash_password, token_digest, verify_password
+from app.services.activity import notify_admins, notify_student, notify_user, record_event
+from app.services.audit import record_change, snapshot
 
 
 @pytest.mark.parametrize(

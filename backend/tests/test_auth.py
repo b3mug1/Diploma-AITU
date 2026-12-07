@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models import AuditEvent, AuthSession
+from app.db.models import AuditEvent, AuthSession
 
 API = "/api/v1"
 

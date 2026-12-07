@@ -1,10 +1,10 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { AdminDashboard } from './AdminDashboard';
-import { AuthGate } from './AuthGate';
-import { StudentDashboard } from './StudentDashboard';
-import { TechnicianDashboard } from './TechnicianDashboard';
-import './styles.css';
+import { AdminDashboard } from './dashboards/AdminDashboard';
+import { AuthGate } from './auth/AuthGate';
+import { StudentDashboard } from './dashboards/StudentDashboard';
+import { TechnicianDashboard } from './dashboards/TechnicianDashboard';
+import './styles/styles.css';
 
 function App({ user, onLogout, loggingOut }) {
   const props = { user, onLogout, loggingOut };

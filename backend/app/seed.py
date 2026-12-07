@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
-from app.models import (
+from app.db.database import SessionLocal
+from app.db.models import (
     Assignment,
     Locker,
     LockerBlock,
