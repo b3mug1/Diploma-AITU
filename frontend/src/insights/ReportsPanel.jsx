@@ -1,6 +1,6 @@
 import React from 'react';
-import { request } from './api';
-import { formatDate, StatusBadge } from './DashboardShell';
+import { request } from '../api/api';
+import { formatDate, StatusBadge } from '../layout/DashboardShell';
 import { InsightFrame } from './InsightFrame';
 import { useInsightResource } from './useInsightResource';
 

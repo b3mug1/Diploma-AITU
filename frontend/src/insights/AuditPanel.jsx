@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { listAll } from './api';
-import { formatDate } from './DashboardShell';
+import { listAll } from '../api/api';
+import { formatDate } from '../layout/DashboardShell';
 import { InsightFrame } from './InsightFrame';
 import { useInsightResource } from './useInsightResource';
 

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ request: vi.fn(), setToken: vi.fn(), listAll: vi.fn() }));
-vi.mock('./api', () => api);
+vi.mock('../api/api', () => api);
 
 import { AuthGate } from './AuthGate';
 import { ChangePasswordDialog } from './ChangePasswordDialog';

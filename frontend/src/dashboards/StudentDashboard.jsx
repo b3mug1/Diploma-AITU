@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { listAll, request } from './api';
-import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from './DashboardShell';
+import { listAll, request } from '../api/api';
+import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 
 export function StudentDashboard({ user, onLogout, loggingOut }) {
   const [assignments, setAssignments] = useState([]);

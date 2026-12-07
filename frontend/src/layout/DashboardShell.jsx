@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { unreadNotificationCount } from './api';
-import { ChangePasswordDialog } from './ChangePasswordDialog';
-import { NotificationsPanel } from './NotificationsPanel';
-import { insightNavigation } from './insightNavigation';
-import { AuditPanel } from './AuditPanel';
-import { ReportsPanel } from './ReportsPanel';
+import { unreadNotificationCount } from '../api/api';
+import { ChangePasswordDialog } from '../auth/ChangePasswordDialog';
+import { NotificationsPanel } from '../insights/NotificationsPanel';
+import { insightNavigation } from '../insights/insightNavigation';
+import { AuditPanel } from '../insights/AuditPanel';
+import { ReportsPanel } from '../insights/ReportsPanel';
 
 const roleNames = {
   admin: 'Администратор',

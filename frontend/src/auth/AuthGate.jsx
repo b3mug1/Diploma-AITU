@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { request, setToken } from './api';
+import { request, setToken } from '../api/api';
 
 const roleNames = {
   admin: 'Администратор',

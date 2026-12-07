@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { request } from './api';
+import { request } from '../api/api';
 
 export function ChangePasswordDialog({ onClose }) {
   const [busy, setBusy] = useState(false);

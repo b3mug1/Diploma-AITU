@@ -1,5 +1,5 @@
 import React from 'react';
-import { EmptyState } from './DashboardShell';
+import { EmptyState } from '../layout/DashboardShell';
 
 export function InsightFrame({ title, subtitle, resource, empty, emptyTitle, emptyDetail, tools, children }) {
   return <section className="registry insight-panel" aria-label={title} aria-busy={resource.loading}>

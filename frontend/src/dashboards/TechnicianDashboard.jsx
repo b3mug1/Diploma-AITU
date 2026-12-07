@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { listAll, request } from './api';
-import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from './DashboardShell';
+import { listAll, request } from '../api/api';
+import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 
 const navigation = [{ id: 'queue', label: 'Очередь ремонта', icon: '⚒' }];
 

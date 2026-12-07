@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { importCsv, listAll, request } from './api';
-import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from './DashboardShell';
+import { importCsv, listAll, request } from '../api/api';
+import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 
 const tabs = [
   { id: 'lockers', label: 'Шкафчики', icon: '▦' },

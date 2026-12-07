@@ -6,10 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { NotificationsPanel } from './NotificationsPanel';
 import { AuditPanel } from './AuditPanel';
 import { ReportsPanel } from './ReportsPanel';
-import { DashboardShell } from './DashboardShell';
-import { listAll, request, unreadNotificationCount } from './api';
+import { DashboardShell } from '../layout/DashboardShell';
+import { listAll, request, unreadNotificationCount } from '../api/api';
 
-vi.mock('./api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
+vi.mock('../api/api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 const notification = { id: 7, title: 'Locker assigned', message: 'Locker A-1 is assigned to you.', created_at: '2026-11-08T10:00:00Z', read_at: null };
 const report = { generated_at: '2026-11-08T10:00:00Z', lockers_total: 4, students_total: 3, assignments_active: 1, assignments_total: 2, occupancy_rate_percent: 25, lockers_by_status: [{ status: 'occupied', count: 1 }] };
 

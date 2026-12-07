@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TechnicianDashboard } from './TechnicianDashboard';
-import { listAll, request } from './api';
+import { listAll, request } from '../api/api';
 
-vi.mock('./api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
+vi.mock('../api/api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 
 const techUser = { id: 20, username: 'tech1', role: 'technician' };
 

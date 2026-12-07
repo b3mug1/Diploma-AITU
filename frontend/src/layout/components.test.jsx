@@ -8,8 +8,8 @@ import {
   StatusBadge,
   formatDate,
 } from './DashboardShell';
-import { InsightFrame } from './InsightFrame';
-import { insightNavigation } from './insightNavigation';
+import { InsightFrame } from '../insights/InsightFrame';
+import { insightNavigation } from '../insights/insightNavigation';
 
 afterEach(cleanup);
 
