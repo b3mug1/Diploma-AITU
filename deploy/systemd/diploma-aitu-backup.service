@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Diploma-AITU PostgreSQL
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=diploma-aitu-backups
+StateDirectoryMode=0700
+ExecStart=/usr/bin/bash /srv/diploma-aitu/deploy/backup-postgres.sh /var/lib/diploma-aitu-backups

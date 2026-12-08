@@ -356,49 +356,67 @@ tamper-resistant audit storage, or automated allocation. Student and
 technician workflows currently use the API; the web UI is the administrator
 registry with login/logout. Business validation and approval remain external work.
 
-### PostgreSQL backup and restore
+### PostgreSQL backup and isolated restore
 
-Back up the live database with `pg_dump` from the Compose database container;
-this makes a portable logical archive instead of copying a live PostgreSQL data
-directory. The archive is stored on the host, outside the `postgres_data` volume:
-the Compose service is named `db` in both compose files.
+The EC2 deployment uses a systemd timer to create a PostgreSQL custom-format
+archive daily at 02:00 `Asia/Almaty`. Archives are stored on the EC2 instance in
+`/var/lib/diploma-aitu-backups`, a root-owned directory with mode `0700`.
+Use an encrypted EC2 volume for this directory. The backup and database share the
+instance, so losing the instance storage can also destroy the backups.
 
-```sh
-mkdir -p backups
-docker compose -f docker-compose.prod.yml exec -T db \
-  pg_dump -U locker -d locker_management -Fc \
-  > "backups/locker_$(date +%F_%H%M%S).dump"
-```
+The job runs `pg_dump` in the production Compose database container over its local
+socket using the configured PostgreSQL user and database. Keep the deployment
+`.env` outside Git and restrict access to it. The job writes an archive with mode
+`0600`, checks that `pg_restore` can read the whole archive, and then publishes it
+by renaming it. After a successful backup it removes matching archives at least
+seven days old. If backup creation or verification fails, the journal reports the
+failed stage and existing archives stay available.
 
-For a daily off-host backup, create a protected destination on mounted
-off-site storage and add a cron entry (replace the paths and deployment user):
-
-```cron
-0 2 * * * cd /srv/diploma-aitu && docker compose -f docker-compose.prod.yml exec -T db pg_dump -U locker -d locker_management -Fc > /mnt/offsite/locker_$(date +\%F_\%H\%M).dump
-```
-
-To restore, select the intended archive, stop API writers, recreate the database,
-and stream the archive back into PostgreSQL. This replaces the current database;
-verify the archive and take a fresh backup before running these commands:
+Install the units on a Linux EC2 host with systemd and Docker Compose v2. The
+service assumes the deployment checkout is at `/srv/diploma-aitu`. If it is
+elsewhere, set the actual script path in `ExecStart` before installing the unit.
+Run these commands from the deployment checkout:
 
 ```sh
-docker compose -f docker-compose.prod.yml stop backend migrate
-docker compose -f docker-compose.prod.yml exec -T db \
-  dropdb --if-exists -U locker locker_management
-docker compose -f docker-compose.prod.yml exec -T db \
-  createdb -U locker locker_management
-docker compose -f docker-compose.prod.yml exec -T db \
-  pg_restore --exit-on-error --no-owner -U locker -d locker_management \
-  < backups/locker_YYYY-MM-DD_HHMMSS.dump
+sudo install -m 0644 deploy/systemd/diploma-aitu-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now diploma-aitu-backup.timer
+sudo systemctl list-timers --all diploma-aitu-backup.timer
 ```
 
-If the restored archive predates the current schema, run
-`docker compose -f docker-compose.prod.yml run --rm --no-deps backend alembic upgrade head`
-after restoring and before starting the API. Then start the API with
-`docker compose -f docker-compose.prod.yml up -d backend`. Keep backups
-encrypted and access-controlled, retain copies off-host, and periodically test
-restoration in a separate environment. Do not copy `postgres_data` while
-PostgreSQL is running as a substitute for a database backup.
+Trigger an immediate backup and inspect the job status and log:
+
+```sh
+sudo systemctl start diploma-aitu-backup.service
+sudo systemctl status diploma-aitu-backup.service --no-pager
+sudo journalctl -u diploma-aitu-backup.service -n 30 --no-pager
+sudo ls -l /var/lib/diploma-aitu-backups/
+```
+
+Select a finished archive to verify. The command creates an isolated PostgreSQL
+16 container with no external network and temporary storage, restores the archive
+in one transaction, checks the Alembic revision and registry row counts, and
+removes the container when it exits. Compare the counts against known values for
+the archive when available. For an off-host restore drill, copy the archive to an
+authorized test host using protected storage and transport.
+
+```sh
+sudo ./deploy/verify-postgres-restore.sh /var/lib/diploma-aitu-backups/ARCHIVE.dump
+```
+
+For recovery, restore the verified archive into a new empty database on a separate
+PostgreSQL instance. Provision the application role first and run the following
+from a trusted recovery host. Pass the connection settings through libpq and use a
+restricted `.pgpass` file or your deployment secret store for the password:
+
+```sh
+PGHOST=recovery-db.example PGUSER=locker PGDATABASE=locker_recovery \
+  pg_restore --no-password --exit-on-error --single-transaction \
+  --no-owner --no-privileges /path/to/ARCHIVE.dump
+```
+
+Validate the recovered data and apply any newer Alembic migrations to the recovered
+database before pointing the application at it.
 
 ### External Nginx TLS reverse proxy
 
