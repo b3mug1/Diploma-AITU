@@ -7,9 +7,10 @@ the authority for authentication and permissions.
 
 - **Administrator:** manage student and locker registries, edit student and locker
   records (including block, floor, and locker type), import registries from UTF-8
-  CSV with row-level error reporting, create assignments, view and close repair
-  requests, assign technicians, and create or deactivate user accounts, reactivate
-  them, and reset another user's password.
+  CSV with row-level error reporting, create assignments, transfer an active
+  assignment to another available locker, end several active assignments in one
+  confirmed action, view and close repair requests, assign technicians, and create
+  or deactivate user accounts, reactivate them, and reset another user's password.
 - **Student:** view current and previous locker assignments, submit a repair
   request for an assigned locker, and track personal requests and outcomes.
 - **Technician:** view assigned repair requests, mark a repair as in progress,
@@ -49,6 +50,8 @@ the other. Reports display server-provided metrics without calculating new repor
 | Edit locker (admin) | `PATCH /lockers/{id}` |
 | Import students (admin) | `POST /students/import` |
 | Import lockers (admin) | `POST /lockers/import` |
+| Transfer assignment (admin) | `POST /assignments/{id}/transfer` |
+| End assignments in bulk (admin) | `POST /assignments/end-bulk` |
 
 All paths are relative to `/api/v1`.
 
@@ -68,6 +71,19 @@ expect `locker_number` plus optional `location`, `block`, `floor`, and
 renders the `row`, `field`, and `message` of every rejected row and no records
 are saved. The backend limits files to 1 MiB and 1000 data rows.
 
+## Assignment transfer and bulk termination
+
+The Assignments table offers both administrator workflows. **Transfer** opens a
+confirmation dialog that names the student and current locker and lists only
+lockers the backend currently reports as available; it submits
+`POST /assignments/{id}/transfer` with `target_locker_id`. **Bulk termination**
+uses per-row checkboxes (plus a select-all control for the visible page) and
+submits the selected IDs to `POST /assignments/end-bulk` after a confirmation
+listing every affected student and locker. Either dialog can be cancelled without
+sending a request. Conflicts such as a target locker becoming unavailable are
+shown inside the open dialog, the registry is reloaded in the background, and a
+successful operation refreshes all lists and clears the selection.
+
 ## Frontend QA
 
 Use Node.js 22.12+ (22.x) or 24.x for the test runner. CI uses Node.js 22.
@@ -84,7 +100,9 @@ dialogs, shared UI components, `useInsightResource` hook behavior, notifications
 read success/failure, unread filtering and the unread navigation counter,
 empty/loading/error states, retries, audit filters, stale responses, and
 `before`/`after` audit diffs, independent reports, role navigation, pagination,
-session errors, registry editing, and CSV import success and row-level failures.
+session errors, registry editing, CSV import success and row-level failures, and
+assignment transfer and bulk termination confirmation, cancellation, and conflict
+handling.
 Tests use synthetic API responses in jsdom. GitHub Actions runs the frontend
 tests and production build alongside the backend and deployment checks
 ([`verify.yml`](../.github/workflows/verify.yml) and
@@ -92,9 +110,11 @@ tests and production build alongside the backend and deployment checks
 
 For manual integration QA, sign in with each role against a running backend:
 
-1. Create and end an assignment as admin; verify notifications appear for the
-   affected student and can be marked read. Switch the unread filter and refresh.
-   Confirm the navigation counter matches the unread notifications.
+1. Create an assignment as admin, transfer it to another free locker, then select
+   it together with a second assignment and end both in one action. Confirm each
+   confirmation dialog, cancel one of them first, and verify notifications appear
+   for the affected students and can be marked read. Switch the unread filter and
+   refresh. Confirm the navigation counter matches the unread notifications.
 2. As admin, edit a student and a locker (including block, floor, and type),
    then import a small CSV twice: the first import succeeds, the second reports
    row-level duplicate errors and leaves the registry unchanged.
