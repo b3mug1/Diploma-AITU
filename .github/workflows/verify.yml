@@ -62,6 +62,25 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/students)" = 401
           docker compose exec -T frontend nginx -t
           docker compose exec -T backend alembic check
+      - name: Verify scheduled backup and isolated PostgreSQL restore
+        env:
+          COMPOSE_PROJECT_NAME: aitu-backup-ci
+        run: |
+          set -euo pipefail
+          prod=(docker compose -f docker-compose.prod.yml)
+          backup_dir=$(mktemp -d)
+          trap '"${prod[@]}" down -v' EXIT
+          "${prod[@]}" up -d --wait --wait-timeout 60 db
+          "${prod[@]}" run --rm migrate
+          "${prod[@]}" exec -T db psql -X -v ON_ERROR_STOP=1 -U locker -d locker_management <<'SQL'
+          INSERT INTO students (student_code, full_name) VALUES ('CI-BACKUP', 'Synthetic Student');
+          SQL
+          touch -d '8 days ago' "$backup_dir/locker-20000101T000000Z-expired1.dump"
+          ./deploy/backup-postgres.sh "$backup_dir"
+          archives=("$backup_dir"/*.dump)
+          test "${#archives[@]}" = 1
+          ./deploy/verify-postgres-restore.sh "${archives[0]}" | tee "$backup_dir/restore.log"
+          grep -Fx '1|0|0' "$backup_dir/restore.log"
       - if: failure()
         run: docker compose logs
       - if: always()

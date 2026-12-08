@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Diploma-AITU PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Asia/Almaty
+Persistent=true
+
+[Install]
+WantedBy=timers.target

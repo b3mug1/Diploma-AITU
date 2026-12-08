@@ -169,6 +169,6 @@ docker compose -f docker-compose.prod.yml exec backend python -m app.bootstrap
 ### Exports, backups, and external Nginx
 
 The [backend guide](backend/README.md) documents administrator CSV exports,
-PostgreSQL backup/restore for the Compose `postgres_data` volume, and trusted
+[scheduled PostgreSQL backups and isolated restore verification](backend/README.md#postgresql-backup-and-isolated-restore), and trusted
 proxy configuration. For external TLS termination, use
 [`deploy/nginx.conf.example`](deploy/nginx.conf.example).
