@@ -153,6 +153,99 @@ def test_failed_mutation_does_not_leave_audit_event(client):
     assert client.get("/api/v1/admin/reports/summary").status_code == 401
 
 
+def test_repair_report_counts_all_statuses_and_requires_admin(client):
+    admin = login(client, "admin", "secure-password-123")
+    technician_response = client.post(
+        "/api/v1/users",
+        json={
+            "username": "report-tech",
+            "password": "secure-password-123",
+            "role": "technician",
+        },
+        headers=admin,
+    )
+    assert technician_response.status_code == 201
+    technician_id = technician_response.json()["id"]
+    technician = login(client, "report-tech", "secure-password-123")
+
+    repair_paths = []
+    for index in range(5):
+        locker = client.post(
+            "/api/v1/lockers",
+            json={"locker_number": f"REPORT-{index}"},
+            headers=admin,
+        )
+        assert locker.status_code == 201
+        repair = client.post(
+            "/api/v1/repairs",
+            json={
+                "locker_id": locker.json()["id"],
+                "description": f"Synthetic report test repair {index}",
+            },
+            headers=admin,
+        )
+        assert repair.status_code == 201
+        repair_paths.append(f"/api/v1/repairs/{repair.json()['id']}")
+
+    assigned = client.post(
+        repair_paths[1] + "/assign",
+        json={"technician_id": technician_id},
+        headers=admin,
+    )
+    assert assigned.status_code == 200
+
+    in_progress = client.post(
+        repair_paths[2] + "/assign",
+        json={"technician_id": technician_id},
+        headers=admin,
+    )
+    assert in_progress.status_code == 200
+    in_progress = client.patch(
+        repair_paths[2] + "/status",
+        json={"status": "in_progress"},
+        headers=technician,
+    )
+    assert in_progress.status_code == 200
+
+    resolved = client.post(
+        repair_paths[3] + "/assign",
+        json={"technician_id": technician_id},
+        headers=admin,
+    )
+    assert resolved.status_code == 200
+    resolved = client.patch(
+        repair_paths[3] + "/status",
+        json={"status": "in_progress"},
+        headers=technician,
+    )
+    assert resolved.status_code == 200
+    resolved = client.patch(
+        repair_paths[3] + "/status",
+        json={"status": "resolved", "resolution": "Synthetic repair completed"},
+        headers=technician,
+    )
+    assert resolved.status_code == 200
+
+    cancelled = client.patch(
+        repair_paths[4] + "/status",
+        json={"status": "cancelled", "resolution": "Synthetic duplicate report"},
+        headers=admin,
+    )
+    assert cancelled.status_code == 200
+
+    assert client.get("/api/v1/admin/reports/repairs").status_code == 401
+    assert client.get("/api/v1/admin/reports/repairs", headers=technician).status_code == 403
+    response = client.get("/api/v1/admin/reports/repairs", headers=admin)
+    assert response.status_code == 200
+    assert response.json()["repairs_by_status"] == [
+        {"status": "open", "count": 1},
+        {"status": "assigned", "count": 1},
+        {"status": "in_progress", "count": 1},
+        {"status": "resolved", "count": 1},
+        {"status": "cancelled", "count": 1},
+    ]
+
+
 def test_deactivation_revokes_student_session(client):
     admin = login(client, "admin", "secure-password-123")
     student = client.post(

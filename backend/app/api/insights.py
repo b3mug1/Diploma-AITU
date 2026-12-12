@@ -6,10 +6,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.schemas import AdminReport, AuditEventRead, NotificationRead, StatusCount
+from app.api.schemas import AdminReport, AuditEventRead, NotificationRead, RepairReport, StatusCount
 from app.core.security import admin_user, current_user
 from app.db.database import get_db
-from app.db.models import Assignment, AuditEvent, Locker, LockerStatus, Notification, Student, User
+from app.db.models import (
+    Assignment,
+    AuditEvent,
+    Locker,
+    LockerStatus,
+    Notification,
+    RepairRequest,
+    RepairStatus,
+    Student,
+    User,
+)
 
 router = APIRouter()
 
@@ -107,3 +117,17 @@ def report_locations(admin: User = Depends(admin_user), db: Session = Depends(ge
         entry["total"] += count
         entry["by_status"][status.value] = count
     return list(locations.values())
+
+
+@router.get("/admin/reports/repairs", response_model=RepairReport, tags=["admin"])
+def report_repairs(admin: User = Depends(admin_user), db: Session = Depends(get_db)):
+    status_rows = db.execute(
+        select(RepairRequest.status, func.count(RepairRequest.id)).group_by(RepairRequest.status)
+    ).all()
+    counts = {status: count for status, count in status_rows}
+    return RepairReport(
+        generated_at=datetime.now(timezone.utc),
+        repairs_by_status=[
+            StatusCount(status=status.value, count=counts.get(status, 0)) for status in RepairStatus
+        ],
+    )

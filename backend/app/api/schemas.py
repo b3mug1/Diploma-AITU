@@ -222,6 +222,11 @@ class AdminReport(BaseModel):
     occupancy_rate_percent: float
 
 
+class RepairReport(BaseModel):
+    generated_at: datetime
+    repairs_by_status: list[StatusCount]
+
+
 class RegistryUpdate(RegistryInput):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
