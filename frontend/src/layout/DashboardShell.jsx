@@ -12,6 +12,13 @@ import { useTableLabels } from '../ui/tableLabels';
 // Phones show this many sections in the bottom bar; the rest open with «Ещё».
 const PRIMARY_SECTIONS = 4;
 
+const COLLAPSED_KEY = 'sidebar-collapsed';
+
+// Storage can be blocked by the browser; the menu then simply starts expanded.
+function readCollapsed() {
+  try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
+}
+
 const roleNames = {
   admin: 'Администратор',
   student: 'Студент',
@@ -35,6 +42,7 @@ export function DashboardShell({
   const [unread, setUnread] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const menu = useRef(null);
   const bar = useRef(null);
   useEffect(() => {
@@ -67,13 +75,18 @@ export function DashboardShell({
   const sections = [...navigation, ...extraNavigation];
   const current = insightTab || activeTab;
   const hiddenIsCurrent = sections.length > PRIMARY_SECTIONS + 1 && sections.findIndex(item => item.id === current) >= PRIMARY_SECTIONS;
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    try { localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0'); } catch { /* the choice lasts until reload */ }
+  }
   function open(id) {
     setMoreOpen(false);
     if (extraNavigation.some(extra => extra.id === id)) setInsightTab(id);
     else { setInsightTab(null); onTabChange?.(id); }
   }
   return (
-    <div className="app" ref={app}>
+    <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
         <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>AITU Lockers</span></a>
         <nav aria-label="Разделы" className={moreOpen ? 'is-open' : ''}>
@@ -82,6 +95,7 @@ export function DashboardShell({
               key={item.id}
               className={`${current === item.id ? 'selected' : ''} ${sections.length > PRIMARY_SECTIONS + 1 && index >= PRIMARY_SECTIONS ? 'nav-extra' : ''}`}
               onClick={() => open(item.id)}
+              title={collapsed ? item.label : undefined}
               aria-current={current === item.id ? 'page' : undefined}
             >
               <span className="nav-icon"><Icon name={item.icon} size={20} /></span>
@@ -93,6 +107,10 @@ export function DashboardShell({
             <span className="nav-icon"><Icon name={moreOpen ? 'close' : 'more'} size={20} /></span><span className="nav-label">Ещё</span>
           </button>}
         </nav>
+        <button type="button" className="sidebar-toggle" aria-expanded={!collapsed} onClick={toggleCollapsed}
+          aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'} title={collapsed ? 'Развернуть меню' : undefined}>
+          <span className="nav-icon"><Icon name="panel" size={20} /></span><span className="nav-label">Свернуть</span>
+        </button>
       </aside>
       <main>
         <header className="topbar">

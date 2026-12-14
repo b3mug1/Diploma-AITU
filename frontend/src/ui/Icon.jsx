@@ -18,6 +18,7 @@ const paths = {
   table: 'M3 5h18v14H3z M3 10h18 M9 10v9',
   check: 'M5 13l4 4L19 7',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
+  panel: 'M4 5h16v14H4z M10 5v14 M16 10l-2 2 2 2',
   close: 'M6 6l12 12 M18 6 6 18',
   arrow: 'M7 17 17 7 M8 7h9v9',
   send: 'M21 3 3 10l7 4 4 7z M21 3 10 14',

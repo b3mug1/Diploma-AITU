@@ -59,6 +59,10 @@ nav button.selected .nav-icon { background: linear-gradient(180deg, #2f7df6, #16
 .nav-more { display: none; }
 .nav-badge { margin-left: auto; min-width: 22px; padding: 2px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: .75rem; text-align: center; }
 
+.sidebar-toggle { flex: none; justify-content: flex-start; gap: 12px; margin-top: auto; padding: 5px 14px 5px 5px; background: transparent; color: var(--muted); }
+.sidebar-toggle:hover:not(:disabled) { background: var(--soft); box-shadow: none; transform: none; }
+.sidebar-toggle .icon { transition: transform .3s; }
+
 main { margin-left: var(--bar); padding: 16px 28px 40px 20px; max-width: 1680px; }
 .topbar { position: relative; z-index: 4; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 48px; }
 .topbar-title { display: none; font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
@@ -334,6 +338,20 @@ th:last-child:not(:first-child) { text-align: right; }
 @keyframes wave { 20%, 60% { transform: rotate(18deg); } 40%, 80% { transform: rotate(-10deg); } }
 @keyframes scan { to { top: calc(100% - 84px); } }
 
+/* Laptops: the side panel can be collapsed to icons */
+@media (min-width: 1101px) {
+  .sidebar { overflow-x: hidden; transition: width .3s cubic-bezier(.3, .8, .3, 1); }
+  main { transition: margin-left .3s cubic-bezier(.3, .8, .3, 1); }
+  .sidebar .brand, .nav-label { white-space: nowrap; }
+  .nav-label, .sidebar .brand > span:last-child { transition: opacity .2s; }
+  .is-collapsed { --bar: 106px; }
+  .is-collapsed .nav-label, .is-collapsed .sidebar .brand > span:last-child { opacity: 0; }
+  .is-collapsed nav button { position: relative; }
+  .is-collapsed .sidebar button { width: 54px; padding-right: 5px; overflow: hidden; }
+  .is-collapsed .nav-badge { position: absolute; top: 2px; right: 2px; min-width: 20px; padding: 1px 5px; border: 2px solid var(--surface); }
+  .is-collapsed .sidebar-toggle .icon { transform: rotate(180deg); }
+}
+
 /* Phones and tablets: a table row becomes a card, so no column or action is off screen. */
 @media (max-width: 1100px), (pointer: coarse) and (max-width: 1366px) {
   .table-wrap table, .table-wrap tr, .table-wrap td { display: block; width: auto; }
@@ -360,7 +378,7 @@ th:last-child:not(:first-child) { text-align: right; }
 @media (max-width: 1100px) {
   :root { --bar: 116px; }
   .sidebar { align-items: center; padding: 16px 6px; scrollbar-width: none; }
-  .sidebar .brand > span:last-child { display: none; }
+  .sidebar .brand > span:last-child, .sidebar-toggle { display: none; }
   nav { margin-top: 16px; gap: 2px; width: 100%; }
   nav button, nav button.selected { position: relative; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 2px; border-radius: 18px; background: transparent; font-size: .7rem; line-height: 1.15; text-align: center; }
   .nav-badge { position: absolute; top: 1px; right: 14px; min-width: 20px; padding: 1px 5px; border: 2px solid var(--surface); }
