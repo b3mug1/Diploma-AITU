@@ -126,6 +126,7 @@ export function DashboardShell({
             </div>}
           </div>
           <span className="topbar-title" aria-hidden="true">AITU Lockers</span>
+          <div className="topbar-language"><LanguageSwitch /></div>
           <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
             <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
           </button>

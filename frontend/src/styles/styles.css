@@ -90,13 +90,13 @@ main { margin-left: var(--bar); padding: 16px 28px 40px 20px; max-width: 1680px;
 .dot { position: absolute; top: 12px; right: 13px; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: #e11d48; }
 .account-menu { position: absolute; top: 58px; right: 0; width: 250px; padding: 8px; background: var(--surface); border-radius: 24px; box-shadow: 0 24px 60px #0d0e1233; animation: rise .22s ease; }
 .account-menu p { margin: 0; padding: 12px 14px; overflow-wrap: anywhere; }
-.account-menu .language-switch { display: grid; grid-template-columns: repeat(3, 1fr); margin: 2px 6px 8px; }
+.account-menu .language-switch { display: none; grid-template-columns: repeat(3, 1fr); margin: 2px 6px 8px; }
 .account-menu small { display: block; color: var(--muted); }
 .menu-item { width: 100%; justify-content: flex-start; gap: 12px; background: transparent; color: var(--ink); }
 .menu-item.danger-text { color: #c01339; }
 .menu-item:hover:not(:disabled) { background: var(--soft); box-shadow: none; transform: none; }
 
-.heading { margin-top: -48px; padding: 2px 130px 22px 0; }
+.heading { margin-top: -48px; padding: 2px 380px 22px 0; }
 h1 { margin: 0 0 4px; font-size: clamp(1.8rem, 2.8vw, 2.5rem); line-height: 1.15; overflow-wrap: anywhere; }
 h2 { margin: 0; font-size: 1.2rem; }
 .heading p, .registry-head p { margin: 0; color: var(--muted); font-size: .93rem; }
@@ -128,6 +128,10 @@ h2 { margin: 0; font-size: 1.2rem; }
 .segmented button { min-height: 34px; padding: 5px 14px; background: transparent; color: var(--muted); }
 .segmented button:hover:not(:disabled) { box-shadow: none; transform: none; }
 .segmented button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.language-switch button { gap: 7px; padding: 5px 11px; }
+.flag { flex: none; border-radius: 3px; box-shadow: 0 0 0 1px #0d0e1220; }
+.topbar-language .language-switch { min-height: 48px; align-items: center; background: var(--surface); box-shadow: var(--shadow); }
+.topbar-language .language-switch button { min-height: 40px; }
 
 /* Tables: every row is a soft capsule */
 .table-wrap { overflow: auto; padding: 0 14px 14px; }
@@ -305,9 +309,9 @@ th:last-child:not(:first-child) { text-align: right; }
 .hero-wall::after { content: ''; position: absolute; inset: 12px 0 auto; height: 70px; border-top: 2px solid #3f8bff; background: linear-gradient(#3f8bff59, transparent); pointer-events: none; animation: scan 4.5s ease-in-out infinite alternate; }
 .login-hero .door { background: linear-gradient(140deg, #4a505c, #23262d 60%, #191b20); box-shadow: inset 0 0 0 1px #ffffff26, 0 8px 18px #0008; }
 .login-hero .door-vents i { background: #ffffff2e; }
-.login-card { align-self: center; justify-self: center; width: min(430px, 100%); padding: 28px; }
+.login-card { align-self: center; justify-self: center; width: min(490px, 100%); padding: 28px; }
 .login-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 44px; }
-.login-brand { padding: 0; color: var(--ink); }
+.login-brand { white-space: nowrap; padding: 0; color: var(--ink); }
 .login-card h1 { font-size: 2.2rem; }
 .login-card .language-switch { background: var(--surface); box-shadow: var(--shadow); }
 .login-card h1 + p { color: var(--muted); line-height: 1.55; }
@@ -397,6 +401,8 @@ th:last-child:not(:first-child) { text-align: right; }
 
 /* Tablets: the side panel shrinks to icons with short captions */
 @media (max-width: 1100px) {
+  .topbar-language .language-switch button > span { display: none; }
+  .heading { padding-right: 290px; }
   :root { --bar: 116px; }
   .sidebar { align-items: center; padding: 16px 6px; scrollbar-width: none; }
   .sidebar .brand > span:last-child, .sidebar-toggle { display: none; }
@@ -415,8 +421,10 @@ th:last-child:not(:first-child) { text-align: right; }
   main { margin: 0; padding: 14px 14px calc(128px + env(safe-area-inset-bottom)); }
   .topbar { justify-content: space-between; }
   .topbar-title { display: block; }
+  .topbar-language { display: none; }
+  .account-menu .language-switch { display: grid; }
   .account { order: 0; }
-  .account-menu { left: 0; right: auto; }
+  .account-menu { left: 0; right: auto; width: 290px; }
   .heading { margin-top: 0; padding: 18px 2px 16px; }
   h1 { font-size: 2.1rem; }
 
