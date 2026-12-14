@@ -7,6 +7,7 @@ import { AuditPanel } from '../insights/AuditPanel';
 import { ReportsPanel } from '../insights/ReportsPanel';
 import { Icon } from '../ui/Icon';
 import { useReveal } from '../ui/motion';
+import { useTableLabels } from '../ui/tableLabels';
 
 const roleNames = {
   admin: 'Администратор',
@@ -43,8 +44,9 @@ export function DashboardShell({
   const allowedInsightTab = extraNavigation.some(item => item.id === insightTab) ? insightTab : null;
   const visibleTitle = extraNavigation.find(item => item.id === insightTab)?.label || title;
   const content = useReveal(insightTab || activeTab);
+  const app = useTableLabels();
   return (
-    <div className="app">
+    <div className="app" ref={app}>
       <aside>
         <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span>AITU Lockers</a>
         <nav aria-label="Разделы">
