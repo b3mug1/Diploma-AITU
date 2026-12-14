@@ -5,6 +5,8 @@ import { NotificationsPanel } from '../insights/NotificationsPanel';
 import { insightNavigation } from '../insights/insightNavigation';
 import { AuditPanel } from '../insights/AuditPanel';
 import { ReportsPanel } from '../insights/ReportsPanel';
+import { Icon } from '../ui/Icon';
+import { useReveal } from '../ui/motion';
 
 const roleNames = {
   admin: 'Администратор',
@@ -40,11 +42,11 @@ export function DashboardShell({
   const extraNavigation = insightNavigation(user.role);
   const allowedInsightTab = extraNavigation.some(item => item.id === insightTab) ? insightTab : null;
   const visibleTitle = extraNavigation.find(item => item.id === insightTab)?.label || title;
+  const content = useReveal(insightTab || activeTab);
   return (
     <div className="app">
       <aside>
-        <a className="brand" href="/" aria-label="AITU Locker Management System">aitu<span className="brand-dot">®</span></a>
-        <div className="workspace">LOCKER MANAGEMENT</div>
+        <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span>AITU Lockers</a>
         <nav aria-label="Разделы">
           {[...navigation, ...extraNavigation].map((item) => (
             <button
@@ -56,15 +58,13 @@ export function DashboardShell({
               }}
               aria-current={(insightTab || activeTab) === item.id ? 'page' : undefined}
             >
-              <span aria-hidden="true">{item.icon}</span>
+              <Icon name={item.icon} />
               <span>{item.label}</span>
               {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={`${unread} непрочитанных уведомлений`}>{unread}</span>}
-              <span className="nav-arrow" aria-hidden="true">↗</span>
             </button>
           ))}
         </nav>
         <div className="aside-bottom account-panel">
-          <span className="small-label">ASTANA IT UNIVERSITY</span>
           <div className="account-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</div>
           <div className="account-name">{user.username}<small>{roleNames[user.role] || user.role}</small></div>
           <button className="logout-button" onClick={onLogout} disabled={loggingOut}>
@@ -74,20 +74,20 @@ export function DashboardShell({
       </aside>
       <main>
         <header>
-          <span>Управление кампусом <span className="slash">/</span> {visibleTitle}</span>
-          <div className="header-tools"><span className="version">LMS / 01</span><button className="secondary account-password-button" onClick={() => setPasswordOpen(true)}>Сменить пароль</button><button className="header-logout" onClick={onLogout} disabled={loggingOut}>{loggingOut ? '…' : 'Выйти'}</button></div>
+          <span>Astana IT University <span className="slash">/</span> {visibleTitle}</span>
+          <div className="header-tools"><button className="secondary account-password-button" onClick={() => setPasswordOpen(true)}>Сменить пароль</button><button className="header-logout" onClick={onLogout} disabled={loggingOut}>{loggingOut ? '…' : 'Выйти'}</button></div>
         </header>
         <section className="heading">
           <div>
-            <div className="eyebrow">LOCKER MANAGEMENT SYSTEM</div>
-            <h1>{visibleTitle}<span>.</span></h1>
+            <h1>{visibleTitle}</h1>
             <p>{insightTab ? 'События и обновления университетского пространства.' : subtitle}</p>
           </div>
         </section>
+        <div ref={content} className="content" key={insightTab || 'main'}>
         {allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />
           : allowedInsightTab === 'audit' && user.role === 'admin' ? <AuditPanel />
             : allowedInsightTab === 'reports' && user.role === 'admin' ? <ReportsPanel /> : children}
-        <div className="page-note"><span>AITU · Campus locker management</span><span>ASTANA · KAZAKHSTAN</span></div>
+        </div>
       </main>
       {passwordOpen && <ChangePasswordDialog onClose={() => setPasswordOpen(false)} />}
     </div>
@@ -124,5 +124,5 @@ export function formatDate(value) {
 }
 
 export function EmptyState({ title, detail }) {
-  return <div className="empty"><span aria-hidden="true">▦</span><h3>{title}</h3><p>{detail}</p></div>;
+  return <div className="empty"><span><Icon name="lockers" size={34} /></span><h3>{title}</h3><p>{detail}</p></div>;
 }

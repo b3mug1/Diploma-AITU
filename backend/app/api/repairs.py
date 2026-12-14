@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.routes import _commit_or_conflict, _flush_or_conflict
+from app.api.common import _commit_or_conflict, _flush_or_conflict
 from app.api.schemas import RepairAssign, RepairCreate, RepairRead, RepairTransition
 from app.core.security import admin_user, current_user
 from app.db.database import get_db

@@ -17,18 +17,52 @@ function mockInitialLists({
   repairs = [],
   users = [adminUser],
 } = {}) {
-  listAll
-    .mockResolvedValueOnce(lockers)
-    .mockResolvedValueOnce(students)
-    .mockResolvedValueOnce(assignments)
-    .mockResolvedValueOnce(repairs)
-    .mockResolvedValueOnce(users);
+  // Each call adds the next server state per list, so a test does not depend on
+  // which lists the dashboard decides to reload.
+  Object.entries({
+    '/lockers': lockers,
+    '/students': students,
+    '/assignments?active_only=false': assignments,
+    '/repairs': repairs,
+    '/users': users,
+  }).forEach(([path, rows]) => (serverStates[path] ||= []).push(rows));
+  listAll.mockImplementation(async (path) => {
+    const states = serverStates[path];
+    return states.length > 1 ? states.shift() : states[0];
+  });
 }
 
-beforeEach(() => { vi.resetAllMocks(); });
+const loadedPaths = () => listAll.mock.calls.map(([path]) => path);
+
+let serverStates = {};
+beforeEach(() => { vi.resetAllMocks(); serverStates = {}; });
 afterEach(cleanup);
 
 describe('AdminDashboard', () => {
+  it.each([
+    ['locker status', { repairs: [] }, async (user) => {
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Статус A-01' }), 'maintenance');
+    }, ['/lockers']],
+    ['ending an assignment', {
+      assignments: [{ id: 7, student_id: 2, locker_id: 1, started_at: '2026-11-01T10:00:00Z', ended_at: null }],
+    }, async (user) => {
+      await user.click(screen.getByRole('button', { name: /Назначения/ }));
+      await user.click(screen.getByRole('button', { name: 'Завершить' }));
+    }, ['/assignments?active_only=false', '/lockers']],
+  ])('reloads only the lists changed by %s', async (_name, lists, act, expected) => {
+    const user = userEvent.setup();
+    mockInitialLists(lists);
+    request.mockResolvedValue({});
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+    listAll.mockClear();
+    await act(user);
+
+    expect(await screen.findByText('Изменения сохранены.')).toBeTruthy();
+    expect(loadedPaths().sort()).toEqual(expected);
+  });
+
   it('filters lockers by status and searches across tabs', async () => {
     const user = userEvent.setup();
     mockInitialLists({

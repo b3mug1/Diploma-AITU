@@ -3,6 +3,10 @@ import { request } from '../api/api';
 import { formatDate, StatusBadge } from '../layout/DashboardShell';
 import { InsightFrame } from './InsightFrame';
 import { useInsightResource } from './useInsightResource';
+import { Donut } from '../ui/Donut';
+import { statusColors } from '../ui/locker';
+
+const statusNames = { available: 'Свободные', occupied: 'Занятые', maintenance: 'В ремонте', out_of_service: 'Недоступные' };
 
 export function ReportsPanel() {
   // Independent requests allow one report to remain usable if the other fails.
@@ -21,6 +25,8 @@ export function ReportsPanel() {
           ['Активных назначений', report.assignments_active], ['Всего назначений', report.assignments_total],
           ['Занятость шкафчиков', `${report.occupancy_rate_percent}%`],
         ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <div className="report-chart"><Donut title="Шкафчики по статусам" caption="шкафчиков"
+          segments={report.lockers_by_status.map(item => ({ label: statusNames[item.status] || item.status, value: item.count, color: statusColors[item.status] }))} /></div>
         <div className="table-wrap"><table><caption className="sr-only">Шкафчики по статусам</caption><thead><tr><th>Статус</th><th>Количество</th></tr></thead><tbody>{report.lockers_by_status.map(item => <tr key={item.status}><td><StatusBadge status={item.status} /></td><td>{item.count}</td></tr>)}</tbody></table></div>
       </>}
     </InsightFrame>

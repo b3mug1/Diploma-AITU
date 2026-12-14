@@ -1,6 +1,6 @@
 """Atomic bulk assignment ending, audit snapshots, notifications, and permissions."""
 
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.db.models import Notification
 
@@ -195,3 +195,41 @@ def test_bulk_end_all_active_mode_and_admin_permission(client, admin):
         ).status_code
         == 422
     )
+
+
+def test_bulk_end_reads_stay_constant_as_the_batch_grows(client, admin, db_factory):
+    def ending_reads(prefix, size):
+        ids = []
+        for number in range(size):
+            code = f"{prefix}-{number}"
+            student = post(
+                client, admin, "students", {"student_code": code, "full_name": "Synthetic"}
+            )
+            locker = post(client, admin, "lockers", {"locker_number": code})
+            assignment = post(
+                client,
+                admin,
+                "assignments",
+                {"student_id": student["id"], "locker_id": locker["id"]},
+            )
+            ids.append(assignment["id"])
+
+        statements = []
+
+        def record(conn, cursor, statement, *args):
+            if statement.lstrip().upper().startswith("SELECT"):
+                statements.append(statement)
+
+        with db_factory() as db:
+            engine = db.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            response = client.post(
+                API + "/assignments/end-bulk", headers=admin, json={"assignment_ids": ids}
+            )
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        assert response.status_code == 200, response.text
+        return len(statements)
+
+    assert ending_reads("SMALL", 2) == ending_reads("LARGE", 8)

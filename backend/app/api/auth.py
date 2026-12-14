@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.routes import _commit_or_conflict, _literal_contains
+from app.api.common import _commit_or_conflict, _literal_contains
 from app.api.schemas import Login, PasswordChange, PasswordReset, TokenRead, UserCreate, UserRead
 from app.core.config import SESSION_HOURS
 from app.core.security import (

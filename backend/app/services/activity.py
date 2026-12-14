@@ -38,6 +38,22 @@ def notify_student(db: Session, student_id: int, title: str, message: str) -> No
         db.add(Notification(user_id=recipient.id, title=title, message=message))
 
 
+def notify_students(db: Session, messages: list[tuple[int, str]], title: str) -> None:
+    """Notify many students with one recipient lookup. Messages are (student_id, text)."""
+    recipients = dict(
+        db.execute(
+            select(User.student_id, User.id).where(
+                User.student_id.in_([student_id for student_id, _ in messages]),
+                User.role == Role.STUDENT,
+                User.is_active.is_(True),
+            )
+        ).all()
+    )
+    for student_id, message in messages:
+        if student_id in recipients:
+            db.add(Notification(user_id=recipients[student_id], title=title, message=message))
+
+
 def notify_user(db: Session, user_id: int, title: str, message: str) -> None:
     recipient = db.get(User, user_id)
     if recipient is not None and recipient.is_active:

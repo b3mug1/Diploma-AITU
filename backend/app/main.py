@@ -3,12 +3,15 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.assignments import router as assignment_router
 from app.api.auth import router as auth_router
 from app.api.exports import router as exports_router
+from app.api.health import router as health_router
 from app.api.insights import router as insights_router
+from app.api.lockers import router as locker_router
 from app.api.registry_imports import router as import_router
 from app.api.repairs import router as repair_router
-from app.api.routes import router
+from app.api.students import router as student_router
 from app.core.config import API_PREFIX, ENABLE_DOCS, FRONTEND_ORIGINS
 
 app = FastAPI(
@@ -29,7 +32,10 @@ app.add_middleware(
 )
 
 app.include_router(exports_router, prefix=API_PREFIX)
-app.include_router(router, prefix=API_PREFIX)
+app.include_router(health_router, prefix=API_PREFIX)
+app.include_router(student_router, prefix=API_PREFIX)
+app.include_router(locker_router, prefix=API_PREFIX)
+app.include_router(assignment_router, prefix=API_PREFIX)
 app.include_router(auth_router, prefix=API_PREFIX)
 app.include_router(repair_router, prefix=API_PREFIX)
 app.include_router(insights_router, prefix=API_PREFIX)
