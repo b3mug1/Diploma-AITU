@@ -1,17 +1,18 @@
 import React from 'react';
+import { Icon } from './Icon';
 
 export const statusColors = {
-  available: '#0f9d74',
-  occupied: '#4f46e5',
+  available: '#12a150',
+  occupied: '#1b6ef3',
   maintenance: '#d97706',
-  out_of_service: '#e11d68',
+  out_of_service: '#e11d48',
 };
 
 export const repairSteps = [
-  { id: 'open', label: 'Отправлена' },
-  { id: 'assigned', label: 'Назначена' },
-  { id: 'in_progress', label: 'В работе' },
-  { id: 'resolved', label: 'Готово' },
+  { id: 'open', label: 'Отправлена', icon: 'send' },
+  { id: 'assigned', label: 'Назначена', icon: 'person' },
+  { id: 'in_progress', label: 'В работе', icon: 'repairs' },
+  { id: 'resolved', label: 'Готово', icon: 'check' },
 ];
 
 const shortTypes = {
@@ -36,6 +37,7 @@ export function LockerDoor({ number, status = 'occupied', type, open = false }) 
     <div className={`door-frame ${open ? 'is-open' : ''}`} aria-hidden="true">
       <div className="door-inside"><span /><span /></div>
       <div className="door" style={{ '--door': statusColors[status] || statusColors.occupied }}>
+        <i className="door-light" />
         <div className="door-vents"><i /><i /><i /></div>
         <div className="door-number" data-number={number} />
         <div className={keypad ? 'door-keypad' : 'door-keyhole'} />
@@ -44,14 +46,16 @@ export function LockerDoor({ number, status = 'occupied', type, open = false }) 
   );
 }
 
-export function RepairProgress({ status }) {
+/** Vertical tracking list. Dates are shown only for the first and the current step: the API stores no others. */
+export function RepairProgress({ status, created, updated }) {
   if (status === 'cancelled') return <p className="progress-cancelled">Заявка отменена</p>;
   const current = repairSteps.findIndex((step) => step.id === status);
   return (
     <ol className="progress" aria-label="Ход ремонта">
       {repairSteps.map((step, index) => (
         <li key={step.id} className={index <= current ? 'is-done' : ''} aria-current={index === current ? 'step' : undefined}>
-          {step.label}
+          <span className="progress-icon"><Icon name={step.icon} size={17} /></span>
+          <span>{step.label}{index === 0 && created && <small>{created}</small>}{index > 0 && index === current && updated && <small>{updated}</small>}</span>
         </li>
       ))}
     </ol>

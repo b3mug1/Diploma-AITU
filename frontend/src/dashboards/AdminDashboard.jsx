@@ -309,17 +309,18 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   return (
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
+      greeting={tab === 'lockers'}
       title={title} subtitle="Администрирование реестров, назначений и заявок на ремонт."
       navigation={tabs} activeTab={tab} onTabChange={(next) => { setTab(next); setSearch(''); setSelected([]); }}
     >
       <section className="stats" aria-label="Сводка реестра">
         {[
-          ['Шкафчиков', data.lockers.length, 'Всего в реестре', 'lockers', '#4f46e5'],
-          ['Свободны', countBy(data.lockers, 'available'), 'Доступны для назначения', 'check', '#0f9d74'],
-          ['Активные назначения', activeAssignments.length, 'Сейчас используются', 'assignments', '#0b87ad'],
+          ['Шкафчиков', data.lockers.length, 'Всего в реестре', 'lockers', '#1b6ef3'],
+          ['Свободны', countBy(data.lockers, 'available'), 'Доступны для назначения', 'check', '#12a150'],
+          ['Активные назначения', activeAssignments.length, 'Сейчас используются', 'assignments', '#0d0e12'],
           ['Заявки в работе', activeRepairs.length, 'Открытые и назначенные', 'repairs', '#d97706'],
         ].map(([label, value, hint, icon, tone]) => (
-          <article key={label} data-reveal style={{ '--tone': tone }}><div className="stat-label">{label}<Icon name={icon} /></div><strong>{skeleton ? '—' : <CountUp value={value} />}</strong><small>{hint}</small></article>
+          <article key={label} data-reveal style={{ '--tone': tone }}><div className="stat-label">{label}<span className="stat-icon"><Icon name={icon} /></span></div><strong>{skeleton ? '—' : <CountUp value={value} />}</strong><small>{hint}</small></article>
         ))}
       </section>
 

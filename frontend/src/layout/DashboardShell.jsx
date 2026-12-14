@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { unreadNotificationCount } from '../api/api';
 import { ChangePasswordDialog } from '../auth/ChangePasswordDialog';
 import { NotificationsPanel } from '../insights/NotificationsPanel';
@@ -8,6 +8,9 @@ import { ReportsPanel } from '../insights/ReportsPanel';
 import { Icon } from '../ui/Icon';
 import { useReveal } from '../ui/motion';
 import { useTableLabels } from '../ui/tableLabels';
+
+// Phones show this many sections in the bottom bar; the rest open with «Ещё».
+const PRIMARY_SECTIONS = 4;
 
 const roleNames = {
   admin: 'Администратор',
@@ -21,6 +24,7 @@ export function DashboardShell({
   loggingOut,
   title,
   subtitle,
+  greeting = false,
   navigation = [],
   activeTab,
   onTabChange,
@@ -29,6 +33,21 @@ export function DashboardShell({
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [insightTab, setInsightTab] = useState(null);
   const [unread, setUnread] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const menu = useRef(null);
+  const bar = useRef(null);
+  useEffect(() => {
+    if (!menuOpen && !moreOpen) return undefined;
+    const dismiss = (event) => {
+      if (event.type === 'keydown' && event.key !== 'Escape') return;
+      if (event.type === 'keydown' || !menu.current?.contains(event.target)) setMenuOpen(false);
+      if (event.type === 'keydown' || !bar.current?.contains(event.target)) setMoreOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', dismiss);
+    return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', dismiss); };
+  }, [menuOpen, moreOpen]);
   useEffect(() => {
     let active = true;
     const refresh = () => {
@@ -45,45 +64,54 @@ export function DashboardShell({
   const visibleTitle = extraNavigation.find(item => item.id === insightTab)?.label || title;
   const content = useReveal(insightTab || activeTab);
   const app = useTableLabels();
+  const sections = [...navigation, ...extraNavigation];
+  const current = insightTab || activeTab;
+  const hiddenIsCurrent = sections.length > PRIMARY_SECTIONS + 1 && sections.findIndex(item => item.id === current) >= PRIMARY_SECTIONS;
+  function open(id) {
+    setMoreOpen(false);
+    if (extraNavigation.some(extra => extra.id === id)) setInsightTab(id);
+    else { setInsightTab(null); onTabChange?.(id); }
+  }
   return (
     <div className="app" ref={app}>
-      <aside>
-        <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span>AITU Lockers</a>
-        <nav aria-label="Разделы">
-          {[...navigation, ...extraNavigation].map((item) => (
+      <aside className="sidebar" ref={bar}>
+        <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>AITU Lockers</span></a>
+        <nav aria-label="Разделы" className={moreOpen ? 'is-open' : ''}>
+          {sections.map((item, index) => (
             <button
               key={item.id}
-              className={(insightTab || activeTab) === item.id ? 'selected' : ''}
-              onClick={() => {
-                if (extraNavigation.some(extra => extra.id === item.id)) setInsightTab(item.id);
-                else { setInsightTab(null); onTabChange?.(item.id); }
-              }}
-              aria-current={(insightTab || activeTab) === item.id ? 'page' : undefined}
+              className={`${current === item.id ? 'selected' : ''} ${sections.length > PRIMARY_SECTIONS + 1 && index >= PRIMARY_SECTIONS ? 'nav-extra' : ''}`}
+              onClick={() => open(item.id)}
+              aria-current={current === item.id ? 'page' : undefined}
             >
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span className="nav-icon"><Icon name={item.icon} size={20} /></span>
+              <span className="nav-label">{item.label}</span>
               {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={`${unread} непрочитанных уведомлений`}>{unread}</span>}
             </button>
           ))}
+          {sections.length > PRIMARY_SECTIONS + 1 && <button type="button" className={`nav-more ${hiddenIsCurrent ? 'selected' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen(value => !value)}>
+            <span className="nav-icon"><Icon name={moreOpen ? 'close' : 'more'} size={20} /></span><span className="nav-label">Ещё</span>
+          </button>}
         </nav>
-        <div className="aside-bottom account-panel">
-          <div className="account-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</div>
-          <div className="account-name">{user.username}<small>{roleNames[user.role] || user.role}</small></div>
-          <button className="logout-button" onClick={onLogout} disabled={loggingOut}>
-            {loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}
-          </button>
-        </div>
       </aside>
       <main>
-        <header>
-          <span>Astana IT University <span className="slash">/</span> {visibleTitle}</span>
-          <div className="header-tools"><button className="secondary account-password-button" onClick={() => setPasswordOpen(true)}>Сменить пароль</button><button className="header-logout" onClick={onLogout} disabled={loggingOut}>{loggingOut ? '…' : 'Выйти'}</button></div>
+        <header className="topbar">
+          <div className="account" ref={menu}>
+            <button type="button" className="avatar" aria-label="Меню аккаунта" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
+            {menuOpen && <div className="account-menu">
+              <p><b>{user.username}</b><small>{roleNames[user.role] || user.role}</small></p>
+              <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />Сменить пароль</button>
+              <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}</button>
+            </div>}
+          </div>
+          <span className="topbar-title" aria-hidden="true">AITU Lockers</span>
+          <button type="button" className="round-button" aria-label={`Открыть уведомления, непрочитанных: ${unread}`} onClick={() => open('notifications')}>
+            <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
+          </button>
         </header>
         <section className="heading">
-          <div>
-            <h1>{visibleTitle}</h1>
-            <p>{insightTab ? 'События и обновления университетского пространства.' : subtitle}</p>
-          </div>
+          <h1>{greeting && !insightTab ? <>Привет, {user.username} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
+          <p>{insightTab ? 'События и обновления университетского пространства.' : subtitle}</p>
         </section>
         <div ref={content} className="content" key={insightTab || 'main'}>
         {allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />

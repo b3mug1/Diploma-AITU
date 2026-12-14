@@ -8,6 +8,8 @@ function zoneName(locker) {
   return locker.location || 'Расположение не указано';
 }
 
+const legend = [['available', 'Свободен'], ['occupied', 'Занят'], ['maintenance', 'На ремонте'], ['out_of_service', 'Недоступен']];
+
 export function LockerMap({ lockers, assignments, studentById, onEdit }) {
   const [selectedId, setSelectedId] = useState(null);
   const ref = useReveal(lockers.map((item) => item.id).join());
@@ -21,6 +23,7 @@ export function LockerMap({ lockers, assignments, studentById, onEdit }) {
   return (
     <div className="map" ref={ref}>
       <div className="map-zones">
+        <ul className="map-legend">{legend.map(([status, label]) => <li key={status}><i style={{ background: statusColors[status] }} />{label}</li>)}</ul>
         {[...zones].map(([name, items]) => (
           <section key={name}>
             <h3>{name}</h3>

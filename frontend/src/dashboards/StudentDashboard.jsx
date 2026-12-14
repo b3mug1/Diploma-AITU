@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { listAll, request } from '../api/api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 import { LockerDoor, lockerTypeName, RepairProgress } from '../ui/locker';
-import { useReveal, useSkeleton } from '../ui/motion';
+import { motionEnabled, useReveal, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 
@@ -73,12 +73,14 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
   const navigation = [{ id: 'home', label: 'Мой шкафчик', icon: 'lockers' }, { id: 'requests', label: 'Мои заявки', icon: 'repairs' }];
   const [tab, setTab] = useState('home');
   const page = useReveal(`${tab}-${skeleton}`);
+  const report = useRef(null);
 
   return (
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
       title={tab === 'home' ? 'Мой шкафчик' : 'Мои заявки'}
-      subtitle="Просматривайте свои назначения и сообщайте о неисправностях."
+      greeting={tab === 'home'}
+      subtitle={loading ? 'Загружаем ваши данные…' : `Активных шкафчиков: ${activeAssignments.length}. Открытых заявок: ${lockersWithOpenReports.size}.`}
       navigation={navigation} activeTab={tab} onTabChange={setTab}
     >
       <Feedback error={error} notice={notice} />
@@ -91,20 +93,31 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
         {activeAssignments.length > 0 && <div className="locker-hero">
           {activeAssignments.map((item) => {
             const locker = lockers[item.locker_id];
+            const number = locker?.locker_number || `#${item.locker_id}`;
+            const broken = lockersWithOpenReports.has(item.locker_id);
             return <article className="locker-card" key={item.id} data-reveal>
-              <LockerDoor number={locker?.locker_number || `#${item.locker_id}`} type={locker?.locker_type} status={lockersWithOpenReports.has(item.locker_id) ? 'maintenance' : 'occupied'} />
-              <div className="locker-info">
-                <p>Ваш шкафчик</p>
-                <h2>{locker?.locker_number || `#${item.locker_id}`}</h2>
+              <div className="locker-strip"><Icon name={broken ? 'repairs' : 'check'} size={16} /><span>{broken ? 'По шкафчику есть открытая заявка' : 'Шкафчик закреплён за вами'}</span>
+                {broken && <button type="button" onClick={() => setTab('requests')}>Смотреть<Icon name="arrow" size={15} /></button>}</div>
+              <div className="locker-body">
+                <div className="locker-tile"><LockerDoor number={number} type={locker?.locker_type} status={broken ? 'maintenance' : 'available'} /></div>
+                <div className="locker-info">
+                  <span className="chip">{lockerTypeName(locker?.locker_type)}</span>
+                  <h2>{number}</h2>
+                  <p>{locker?.location || 'Расположение не указано'}</p>
+                </div>
                 <dl>
-                  <div><dt>Расположение</dt><dd>{locker?.location || 'Не указано'}</dd></div>
-                  {locker?.block && <div><dt>Корпус и этаж</dt><dd>{locker.block}, {locker.floor}</dd></div>}
-                  <div><dt>Тип</dt><dd>{lockerTypeName(locker?.locker_type)}</dd></div>
+                  {locker?.block && <div><dt>Корпус</dt><dd>{locker.block}</dd></div>}
+                  {locker?.floor && <div><dt>Этаж</dt><dd>{locker.floor}</dd></div>}
                   <div><dt>Назначен</dt><dd>{formatDate(item.started_at)}</dd></div>
                 </dl>
               </div>
             </article>;
           })}
+          {reportableAssignments.length > 0 && <article className="banner" data-reveal>
+            <div><p>Что-то сломалось?</p><h2>Сообщите о неисправности</h2><span>Техник увидит заявку, а вы — ход ремонта.</span>
+              <button type="button" onClick={() => report.current?.scrollIntoView({ behavior: motionEnabled() ? 'smooth' : 'auto' })}>Заполнить заявку</button></div>
+            <div className="banner-art" aria-hidden="true"><LockerDoor number="2" status="available" type="medium_shared_pin" /><LockerDoor number="3" status="maintenance" type="medium_shared_pin" open /></div>
+          </article>}
         </div>}
         {assignments.length === 0 && <section className="registry" data-reveal><EmptyState title="Назначений пока нет" detail="Администратор назначит шкафчик, когда запись будет готова." /></section>}
         {pastAssignments.length > 0 && <section className="registry" data-reveal>
@@ -113,7 +126,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
             {pastAssignments.map((item) => <tr key={item.id}><td><b>{lockers[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{lockers[item.locker_id]?.location || 'Не указано'}</td><td>{formatDate(item.started_at)}</td><td>{formatDate(item.ended_at)}</td></tr>)}
           </tbody></table></div>
         </section>}
-        <section className="registry section-gap" data-reveal>
+        <section className="registry section-gap" ref={report} data-reveal>
           <div className="registry-head"><div><h2>Сообщить о неисправности</h2><p>Заявку можно отправить для активного назначенного шкафчика.</p></div></div>
           {reportableAssignments.length ? <form className="workflow-form" onSubmit={submitRepair}>
             <label>Шкафчик<select name="locker_id" required defaultValue=""><option value="" disabled>Выберите шкафчик</option>{reportableAssignments.map((assignment) => <option key={assignment.id} value={assignment.locker_id}>{lockers[assignment.locker_id]?.locker_number || `#${assignment.locker_id}`} · {lockers[assignment.locker_id]?.location || 'Расположение не указано'}</option>)}</select></label>
@@ -127,7 +140,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
         {repairs.map((item) => <article className="workflow-card" key={item.id} data-reveal>
           <div className="workflow-card-top"><div><span className="eyebrow">ЗАЯВКА #{item.id}</span><h2>{lockers[item.locker_id]?.locker_number || `Шкафчик #${item.locker_id}`}</h2></div><StatusBadge status={item.status} /></div>
           <p className="workflow-description">{item.description}</p>
-          <RepairProgress status={item.status} />
+          <RepairProgress status={item.status} created={formatDate(item.created_at)} updated={item.updated_at && formatDate(item.updated_at)} />
           <dl className="detail-list"><div><dt>Расположение</dt><dd>{lockers[item.locker_id]?.location || 'Не указано'}</dd></div><div><dt>Создана</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>Результат</dt><dd>{item.resolution || 'Пока не указан'}</dd></div></dl>
         </article>)}
         {!loading && repairs.length === 0 && <EmptyState title="Заявок пока нет" detail="Отправленные заявки появятся здесь." />}

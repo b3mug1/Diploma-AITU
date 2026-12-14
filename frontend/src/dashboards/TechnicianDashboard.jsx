@@ -83,14 +83,14 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   return (
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
-      title="Очередь ремонта" subtitle="Просматривайте назначенные заявки и фиксируйте результат ремонта."
+      greeting title="Очередь ремонта" subtitle="Просматривайте назначенные заявки и фиксируйте результат ремонта."
       navigation={navigation} activeTab="queue"
     >
       <Feedback error={error} notice={notice} />
       <div ref={page}>
       <section className="stats technician-stats" aria-label="Сводка заявок">
-        <article data-reveal><div className="stat-label">Всего назначено</div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>Заявки в вашей очереди</small></article>
-        <article data-reveal style={{ '--tone': statusColors.maintenance }}><div className="stat-label">Требуют действия</div><strong>{skeleton ? '—' : <CountUp value={activeCount} />}</strong><small>Назначенные и выполняемые</small></article>
+        <article data-reveal><div className="stat-label">Всего назначено<span className="stat-icon"><Icon name="repairs" /></span></div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>Заявки в вашей очереди</small></article>
+        <article data-reveal style={{ '--tone': statusColors.maintenance }}><div className="stat-label">Требуют действия<span className="stat-icon"><Icon name="alert" /></span></div><strong>{skeleton ? '—' : <CountUp value={activeCount} />}</strong><small>Назначенные и выполняемые</small></article>
       </section>
       <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Показаны заявки, назначенные вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />Обновить</button></div>
 
@@ -101,11 +101,11 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
         {!skeleton && sortedRepairs.map((item) => <article className="workflow-card" key={item.id} data-reveal>
           <div className="workflow-card-top"><div><span className="eyebrow">ЗАЯВКА #{item.id}</span><h2>{lockers[item.locker_id]?.locker_number || `Шкафчик #${item.locker_id}`}</h2></div><StatusBadge status={item.status} /></div>
           <p className="workflow-description">{item.description}</p>
-          <RepairProgress status={item.status} />
+          <RepairProgress status={item.status} created={formatDate(item.created_at)} updated={item.updated_at && formatDate(item.updated_at)} />
           <dl className="detail-list"><div><dt>Расположение</dt><dd>{lockers[item.locker_id]?.location || 'Не указано'}</dd></div><div><dt>Получена</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>Последнее изменение</dt><dd>{formatDate(item.updated_at)}</dd></div></dl>
           {item.resolution && <div className="resolution-note"><strong>Результат:</strong> {item.resolution}</div>}
-          {item.status === 'assigned' && <button disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>Начать работу</button>}
-          {item.status === 'in_progress' && <button disabled={busy} onClick={() => setResolving(item)}>Завершить ремонт</button>}
+          {item.status === 'assigned' && <button className="submit" disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>Начать работу</button>}
+          {item.status === 'in_progress' && <button className="submit" disabled={busy} onClick={() => setResolving(item)}>Завершить ремонт</button>}
         </article>)}
         {!skeleton && repairs.length === 0 && <EmptyState title="Очередь пуста" detail="Назначенные вам заявки появятся здесь." />}
       </section>

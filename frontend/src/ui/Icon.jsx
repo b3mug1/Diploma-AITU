@@ -17,6 +17,13 @@ const paths = {
   grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   table: 'M3 5h18v14H3z M3 10h18 M9 10v9',
   check: 'M5 13l4 4L19 7',
+  more: 'M5 12h.01 M12 12h.01 M19 12h.01',
+  close: 'M6 6l12 12 M18 6 6 18',
+  arrow: 'M7 17 17 7 M8 7h9v9',
+  send: 'M21 3 3 10l7 4 4 7z M21 3 10 14',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0',
+  key: 'M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M11 12l9-9 M16 7l3 3',
+  alert: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18 M12 8v5 M12 16h.01',
   lock: 'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',
 };
 

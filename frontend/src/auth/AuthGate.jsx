@@ -84,7 +84,7 @@ export function AuthGate({ children }) {
         <h2 data-reveal>Шкафчики кампуса<br />в одном месте</h2>
         <p data-reveal>Назначения, ремонт и уведомления для студентов и сотрудников Astana IT University.</p>
         <div className="hero-wall">
-          {heroDoors.map(([number, status, open]) => <div data-reveal key={number}><LockerDoor number={number} status={status} open={open} /></div>)}
+          {heroDoors.map(([number, status, open]) => <div data-reveal key={number}><LockerDoor number={number} status={status} open={open} type={Number(number) % 2 ? 'large_single_pin' : 'small_single_key'} /></div>)}
         </div>
       </section>
       <section className="login-card" data-reveal>
