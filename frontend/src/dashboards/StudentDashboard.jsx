@@ -11,7 +11,8 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  async function load() {
+  // After a write, pass the lockers already on screen so only new ones are requested.
+  async function load(known = {}) {
     setLoading(true);
     setError('');
     try {
@@ -20,10 +21,10 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
         listAll('/repairs'),
       ]);
       const ids = [...new Set([...assignmentRows.map((item) => item.locker_id), ...repairRows.map((item) => item.locker_id)])];
-      const lockerRows = await Promise.all(ids.map((id) => request(`/lockers/${id}`)));
+      const lockerRows = await Promise.all(ids.filter((id) => !known[id]).map((id) => request(`/lockers/${id}`)));
       setAssignments(assignmentRows);
       setRepairs(repairRows);
-      setLockers(Object.fromEntries(lockerRows.map((item) => [item.id, item])));
+      setLockers({ ...known, ...Object.fromEntries(lockerRows.map((item) => [item.id, item])) });
       return true;
     } catch (e) {
       setError(`Не удалось загрузить личные данные. ${e.message}`);
@@ -48,7 +49,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
         body: { locker_id: Number(values.locker_id), description: values.description.trim() },
       });
       form.reset();
-      const refreshed = await load();
+      const refreshed = await load(lockers);
       setNotice(refreshed ? 'Заявка отправлена.' : 'Заявка отправлена, но список не обновился. Нажмите «Обновить».');
     } catch (e) {
       setError(e.message);
@@ -74,7 +75,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
       navigation={navigation} activeTab={tab} onTabChange={setTab}
     >
       <Feedback error={error} notice={notice} />
-      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Информация доступна только в вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={load}>↻ Обновить</button></div>
+      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Информация доступна только в вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}>↻ Обновить</button></div>
 
       {tab === 'home' && <>
         <section className="registry">

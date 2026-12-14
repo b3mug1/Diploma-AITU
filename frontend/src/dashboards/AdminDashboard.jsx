@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { importCsv, listAll, request } from '../api/api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 
@@ -25,6 +25,21 @@ const importColumns = {
   lockers: 'locker_number, location (необязательно), block, floor, locker_type (три последние — только вместе)',
 };
 const initialData = { lockers: [], students: [], assignments: [], repairs: [], users: [] };
+const listPaths = {
+  lockers: '/lockers',
+  students: '/students',
+  assignments: '/assignments?active_only=false',
+  repairs: '/repairs',
+  users: '/users',
+};
+// Lists a write can change, keyed by the first segment of the request path.
+const listsChangedBy = {
+  lockers: ['lockers'],
+  students: ['students'],
+  assignments: ['assignments', 'lockers'],
+  repairs: ['repairs', 'lockers'],
+  users: ['users'],
+};
 
 function readFileText(file) {
   return new Promise((resolve, reject) => {
@@ -63,21 +78,23 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     setDialog(next);
   }
 
-  async function load({ quiet = false } = {}) {
+  const loadedAll = useRef(false);
+
+  async function load({ quiet = false, only } = {}) {
+    // A partial reload is only safe on top of a complete first load.
+    const keys = only && loadedAll.current ? only : Object.keys(listPaths);
     if (!quiet) {
       setLoading(true);
       setError('');
     }
     try {
-      const [lockers, students, assignments, repairs, users] = await Promise.all([
-        listAll('/lockers'),
-        listAll('/students'),
-        listAll('/assignments?active_only=false'),
-        listAll('/repairs'),
-        listAll('/users'),
-      ]);
-      setData({ lockers, students, assignments, repairs, users });
-      setSelected((current) => current.filter((id) => assignments.some((item) => item.id === id && !item.ended_at)));
+      const rows = await Promise.all(keys.map((key) => listAll(listPaths[key])));
+      const next = Object.fromEntries(keys.map((key, index) => [key, rows[index]]));
+      setData((current) => ({ ...current, ...next }));
+      if (next.assignments) {
+        setSelected((current) => current.filter((id) => next.assignments.some((item) => item.id === id && !item.ended_at)));
+      }
+      if (keys.length === Object.keys(listPaths).length) loadedAll.current = true;
       return true;
     } catch (e) {
       if (!quiet) setError(`Не удалось загрузить данные. ${e.message}`);
@@ -96,7 +113,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     try {
       await request(path, { method, body });
       setDialog(null);
-      const refreshed = await load();
+      const refreshed = await load({ only: listsChangedBy[path.split('/')[1]] });
       setNotice(refreshed ? successMessage : `${successMessage} Список не обновился — нажмите «Обновить».`);
     } catch (e) {
       setError(e.message);
@@ -140,7 +157,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       const csv = await readFileText(file);
       const result = await importCsv(entity, csv);
       setDialog(null);
-      const refreshed = await load();
+      const refreshed = await load({ only: listsChangedBy[entity] });
       setNotice(`Импортировано записей: ${result?.created ?? 0}.${refreshed ? '' : ' Список не обновился — нажмите «Обновить».'}`);
     } catch (e) {
       setImportErrors(Array.isArray(e.detail?.errors) ? e.detail.errors : null);
@@ -240,7 +257,12 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const userById = useMemo(() => Object.fromEntries(data.users.map((item) => [item.id, item])), [data.users]);
   const activeAssignments = data.assignments.filter((item) => !item.ended_at);
   const activeRepairs = data.repairs.filter((item) => ['open', 'assigned', 'in_progress'].includes(item.status));
-  const availableLockers = data.lockers.filter((item) => item.status === 'available' && !activeRepairs.some((r) => r.locker_id === item.id));
+  // Indexed once per render so table rows do not rescan the whole lists.
+  const assignmentsByStudent = new Map();
+  activeAssignments.forEach((item) => assignmentsByStudent.set(item.student_id, (assignmentsByStudent.get(item.student_id) || 0) + 1));
+  const assignedLockerIds = new Set(activeAssignments.map((item) => item.locker_id));
+  const repairLockerIds = new Set(activeRepairs.map((item) => item.locker_id));
+  const availableLockers = data.lockers.filter((item) => item.status === 'available' && !repairLockerIds.has(item.id));
   const activeTechnicians = data.users.filter((item) => item.role === 'technician' && item.is_active);
 
   const rows = (data[tab] || []).filter((item) => {
@@ -296,10 +318,10 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         </div>
         <div className="table-wrap">
           {tab === 'lockers' && <table><thead><tr><th>Шкафчик</th><th>Расположение</th><th>Статус</th><th>Изменить статус</th><th>Действия</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={`Статус ${item.locker_number}`} value={item.status} disabled={busy || loading || activeAssignments.some((a) => a.locker_id === item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>Изменить</button></td></tr>)}
+            {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={`Статус ${item.locker_number}`} value={item.status} disabled={busy || loading || assignedLockerIds.has(item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>Изменить</button></td></tr>)}
           </tbody></table>}
           {tab === 'students' && <table><thead><tr><th>Студент</th><th>Код</th><th>Активные шкафчики</th><th>Действия</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{activeAssignments.filter((a) => a.student_id === item.id).length}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>Изменить</button></td></tr>)}
+            {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{assignmentsByStudent.get(item.id) || 0}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>Изменить</button></td></tr>)}
           </tbody></table>}
           {tab === 'assignments' && <table><thead><tr><th className="select-cell"><input type="checkbox" aria-label="Выбрать все активные назначения" checked={allSelected} disabled={busy || selectableAssignments.length === 0} onChange={toggleSelectedPage} /></th><th>Шкафчик</th><th>Студент</th><th>Дата начала</th><th>Состояние</th><th></th></tr></thead><tbody>
             {rows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={`Выбрать назначение #${item.id}`} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? 'Завершено' : 'Активно'}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>Передать</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>Завершить</button></>}</td></tr>)}

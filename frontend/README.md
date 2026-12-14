@@ -82,7 +82,16 @@ submits the selected IDs to `POST /assignments/end-bulk` after a confirmation
 listing every affected student and locker. Either dialog can be cancelled without
 sending a request. Conflicts such as a target locker becoming unavailable are
 shown inside the open dialog, the registry is reloaded in the background, and a
-successful operation refreshes all lists and clears the selection.
+successful operation refreshes the assignment and locker lists.
+
+## Data refresh
+
+After a successful write the administrator dashboard reloads only the lists that
+write can change (for example, assignments and lockers after ending an
+assignment). Changes made by other users to the remaining lists appear after
+**Обновить**; a `409` conflict still reloads everything. The student and
+technician dashboards reuse already loaded locker details after their own
+writes.
 
 ## Frontend QA
 

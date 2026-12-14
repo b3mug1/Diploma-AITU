@@ -43,9 +43,7 @@ describe('TechnicianDashboard', () => {
     request
       .mockResolvedValueOnce(locker)
       .mockResolvedValueOnce(inProgressRepair)
-      .mockResolvedValueOnce(locker)
-      .mockResolvedValueOnce(resolvedRepair)
-      .mockResolvedValueOnce(locker);
+      .mockResolvedValueOnce(resolvedRepair);
 
     render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
 
@@ -70,5 +68,6 @@ describe('TechnicianDashboard', () => {
       }),
     );
     expect(await screen.findByText('Заменён замок')).toBeTruthy();
+    expect(request.mock.calls.filter(([path]) => path === '/lockers/3')).toHaveLength(1);
   });
 });

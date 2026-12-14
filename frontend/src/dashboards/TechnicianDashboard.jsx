@@ -13,15 +13,16 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   const [notice, setNotice] = useState('');
   const [resolving, setResolving] = useState(null);
 
-  async function load() {
+  // After a write, pass the lockers already on screen so only new ones are requested.
+  async function load(known = {}) {
     setLoading(true);
     setError('');
     try {
       const rows = await listAll('/repairs');
       const ids = [...new Set(rows.map((item) => item.locker_id))];
-      const lockerRows = await Promise.all(ids.map((id) => request(`/lockers/${id}`)));
+      const lockerRows = await Promise.all(ids.filter((id) => !known[id]).map((id) => request(`/lockers/${id}`)));
       setRepairs(rows);
-      setLockers(Object.fromEntries(lockerRows.map((item) => [item.id, item])));
+      setLockers({ ...known, ...Object.fromEntries(lockerRows.map((item) => [item.id, item])) });
       return true;
     } catch (e) {
       setError(`Не удалось загрузить очередь ремонта. ${e.message}`);
@@ -43,7 +44,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
         body: { status, ...(resolution ? { resolution: resolution.trim() } : {}) },
       });
       setResolving(null);
-      const refreshed = await load();
+      const refreshed = await load(lockers);
       setNotice(refreshed ? 'Заявка обновлена.' : 'Заявка обновлена, но очередь не загрузилась. Нажмите «Обновить».');
     } catch (e) {
       setError(e.message);
@@ -76,7 +77,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
         <article><div className="stat-label">Всего назначено</div><strong>{loading ? '—' : repairs.length}</strong><small>Заявки в вашей очереди</small></article>
         <article><div className="stat-label">Требуют действия</div><strong>{loading ? '—' : activeCount}</strong><small>Назначенные и выполняемые</small></article>
       </section>
-      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Показаны заявки, назначенные вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={load}>↻ Обновить</button></div>
+      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Показаны заявки, назначенные вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}>↻ Обновить</button></div>
 
       <section className="card-grid">
         {sortedRepairs.map((item) => <article className="workflow-card" key={item.id}>

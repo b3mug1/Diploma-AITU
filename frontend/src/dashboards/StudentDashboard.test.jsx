@@ -42,8 +42,7 @@ describe('StudentDashboard', () => {
       .mockResolvedValueOnce([createdRepair]);
     request
       .mockResolvedValueOnce(locker)
-      .mockResolvedValueOnce(createdRepair)
-      .mockResolvedValueOnce(locker);
+      .mockResolvedValueOnce(createdRepair);
 
     render(<StudentDashboard user={studentUser} onLogout={vi.fn()} loggingOut={false} />);
 
@@ -60,6 +59,7 @@ describe('StudentDashboard', () => {
     );
     expect(await screen.findByText('Заявка отправлена.')).toBeTruthy();
     expect(screen.getByText('По всем активным шкафчикам уже есть открытые заявки.')).toBeTruthy();
+    expect(request.mock.calls.filter(([path]) => path === '/lockers/5')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: /Мои заявки/ }));
     expect(await screen.findByText('Сломана петля дверцы')).toBeTruthy();
