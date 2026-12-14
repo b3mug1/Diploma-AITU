@@ -41,8 +41,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .danger-text, .text-button.danger-text { color: #c01339; }
 .text-button.danger-text { background: #ffecef; border-color: transparent; }
 input, select, textarea { border: 1px solid transparent; border-radius: 16px; padding: 11px 15px; color: var(--ink); background: var(--soft); }
-select { border-radius: 999px; }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); background: var(--surface); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); background-color: var(--surface); }
+
+/* Dropdowns. Browsers without customizable selects keep the system list and get only the styled field. */
+select { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d0e12' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); appearance: none; padding-right: 40px; border-radius: 999px; background: var(--soft) var(--chevron) right 14px center / 16px no-repeat; text-overflow: ellipsis; cursor: pointer; }
+select:disabled { color: var(--muted); cursor: not-allowed; opacity: .75; }
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select { align-items: center; gap: 10px; min-width: 168px; padding-right: 14px; background-image: none; line-height: 1.25; text-align: left; white-space: normal; }
+  select::picker-icon { content: ''; flex: none; width: 16px; height: 16px; margin-left: auto; background: var(--chevron) center / contain no-repeat; transition: rotate .2s; }
+  select:open::picker-icon { rotate: 180deg; }
+  select::picker(select) { position-try-order: normal; width: anchor-size(width); max-height: min(320px, 45vh); margin-block: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 18px 48px #0d0e1229; color: var(--ink); overscroll-behavior: contain; scrollbar-width: thin; opacity: 0; translate: 0 -6px; transition: opacity .16s, translate .16s, overlay .16s allow-discrete, display .16s allow-discrete; }
+  select:open::picker(select) { opacity: 1; translate: 0; }
+  @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -6px; } }
+  option { justify-content: space-between; gap: 14px; min-height: 40px; padding: 8px 14px; border-radius: 14px; font-weight: 400; white-space: normal; cursor: pointer; }
+  option:hover, option:focus-visible { outline: none; background: var(--soft); }
+  option:checked { background: var(--accent-soft); color: #1254bd; font-weight: 600; }
+  option:checked:focus-visible { box-shadow: inset 0 0 0 2px #8db8ff; }
+  option:disabled { background: transparent; color: var(--muted); font-weight: 400; cursor: default; }
+  option::checkmark { order: 1; content: ''; flex: none; width: 10px; height: 6px; border: solid currentColor; border-width: 0 0 2px 2px; rotate: -45deg; translate: 0 -2px; }
+}
 input[type='checkbox'] { accent-color: var(--accent); }
 ::placeholder { color: #767a83; }
 
@@ -118,7 +136,7 @@ td { padding: 11px 14px; background: var(--soft); transition: background .15s; }
 td:first-child { border-radius: 18px 0 0 18px; }
 td:last-child { border-radius: 0 18px 18px 0; }
 tbody tr:hover td { background: #eceff3; }
-td select { background: var(--surface); padding-block: 8px; }
+td select { background-color: var(--surface); padding-block: 8px; }
 td b { white-space: nowrap; }
 .table-subtext { display: block; color: var(--muted); font-size: .8rem; }
 .description-cell { min-width: 200px; max-width: 360px; }
@@ -459,10 +477,14 @@ th:last-child:not(:first-child) { text-align: right; }
 /* Touch screens: larger targets, and 16px fields so iOS does not zoom in on focus. */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px; }
+  option { min-height: 46px; }
   .text-button, .segmented button, .locker-strip button { min-height: 42px; }
   .select-cell input, .checkbox-label input { width: 22px; height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  @supports (appearance: base-select) {
+    select::picker(select), select::picker-icon { transition: none; }
+  }
 }
