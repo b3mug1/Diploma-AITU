@@ -35,6 +35,16 @@ it('AuthGate clears a failed login', async () => {
   expect(api.setToken).toHaveBeenCalledWith(null);
 });
 
+it('AuthGate explains which usernames are allowed instead of sending an email', () => {
+  render(<AuthGate>{() => <p>private</p>}</AuthGate>);
+  fireEvent.change(screen.getByLabelText('Имя пользователя'), { target: { value: 'admin@example.test' } });
+  fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'Test-password-123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+
+  expect(screen.getByRole('alert').textContent).toContain('не email');
+  expect(api.request).not.toHaveBeenCalled();
+});
+
 it('ChangePasswordDialog validates matching passwords and dispatches password-changed', async () => {
   const onClose = vi.fn();
   api.request.mockResolvedValueOnce({});

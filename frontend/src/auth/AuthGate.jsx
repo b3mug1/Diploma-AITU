@@ -45,6 +45,12 @@ export function AuthGate({ children }) {
     setBusy(true);
     setError('');
     const body = Object.fromEntries(new FormData(event.currentTarget));
+    // Same rule as the Login schema on the backend, which answers 422 without a readable reason.
+    if (!/^[a-zA-Z0-9_.-]+$/.test(body.username)) {
+      setError('Введите имя пользователя, не email. Разрешены латинские буквы, цифры, точка, дефис и подчёркивание.');
+      setBusy(false);
+      return;
+    }
     try {
       const session = await request('/auth/login', { method: 'POST', body });
       setToken(session.access_token);
