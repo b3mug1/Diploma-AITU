@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { listAll, request } from '../api/api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
+import { Donut } from '../ui/Donut';
+import { RepairProgress, statusColors } from '../ui/locker';
+import { CountUp, useReveal, useSkeleton } from '../ui/motion';
+import { Icon } from '../ui/Icon';
+import { CardsSkeleton } from '../ui/Skeleton';
 
-const navigation = [{ id: 'queue', label: 'Очередь ремонта', icon: '⚒' }];
+const navigation = [{ id: 'queue', label: 'Очередь ремонта', icon: 'repairs' }];
 
 export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   const [repairs, setRepairs] = useState([]);
@@ -12,6 +17,8 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [resolving, setResolving] = useState(null);
+  const skeleton = useSkeleton(loading);
+  const page = useReveal(skeleton);
 
   // After a write, pass the lockers already on screen so only new ones are requested.
   async function load(known = {}) {
@@ -66,6 +73,13 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
     return (order[a.status] ?? 4) - (order[b.status] ?? 4) || new Date(b.created_at) - new Date(a.created_at);
   });
 
+  const segments = [
+    ['assigned', 'Ждут начала', statusColors.maintenance],
+    ['in_progress', 'В работе', statusColors.occupied],
+    ['resolved', 'Решены', statusColors.available],
+    ['cancelled', 'Отменены', statusColors.out_of_service],
+  ].map(([status, label, color]) => ({ label, color, value: repairs.filter((item) => item.status === status).length }));
+
   return (
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
@@ -73,22 +87,27 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
       navigation={navigation} activeTab="queue"
     >
       <Feedback error={error} notice={notice} />
+      <div ref={page}>
       <section className="stats technician-stats" aria-label="Сводка заявок">
-        <article><div className="stat-label">Всего назначено</div><strong>{loading ? '—' : repairs.length}</strong><small>Заявки в вашей очереди</small></article>
-        <article><div className="stat-label">Требуют действия</div><strong>{loading ? '—' : activeCount}</strong><small>Назначенные и выполняемые</small></article>
+        <article data-reveal><div className="stat-label">Всего назначено</div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>Заявки в вашей очереди</small></article>
+        <article data-reveal style={{ '--tone': statusColors.maintenance }}><div className="stat-label">Требуют действия</div><strong>{skeleton ? '—' : <CountUp value={activeCount} />}</strong><small>Назначенные и выполняемые</small></article>
       </section>
-      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Показаны заявки, назначенные вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}>↻ Обновить</button></div>
+      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Показаны заявки, назначенные вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />Обновить</button></div>
+
+      {skeleton && <CardsSkeleton height={280} />}
+      {!skeleton && repairs.length > 0 && <div className="charts"><Donut title="Мои заявки по статусам" caption="заявок" segments={segments} /></div>}
 
       <section className="card-grid">
-        {sortedRepairs.map((item) => <article className="workflow-card" key={item.id}>
+        {!skeleton && sortedRepairs.map((item) => <article className="workflow-card" key={item.id} data-reveal>
           <div className="workflow-card-top"><div><span className="eyebrow">ЗАЯВКА #{item.id}</span><h2>{lockers[item.locker_id]?.locker_number || `Шкафчик #${item.locker_id}`}</h2></div><StatusBadge status={item.status} /></div>
           <p className="workflow-description">{item.description}</p>
+          <RepairProgress status={item.status} />
           <dl className="detail-list"><div><dt>Расположение</dt><dd>{lockers[item.locker_id]?.location || 'Не указано'}</dd></div><div><dt>Получена</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>Последнее изменение</dt><dd>{formatDate(item.updated_at)}</dd></div></dl>
           {item.resolution && <div className="resolution-note"><strong>Результат:</strong> {item.resolution}</div>}
           {item.status === 'assigned' && <button disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>Начать работу</button>}
           {item.status === 'in_progress' && <button disabled={busy} onClick={() => setResolving(item)}>Завершить ремонт</button>}
         </article>)}
-        {!loading && repairs.length === 0 && <EmptyState title="Очередь пуста" detail="Назначенные вам заявки появятся здесь." />}
+        {!skeleton && repairs.length === 0 && <EmptyState title="Очередь пуста" detail="Назначенные вам заявки появятся здесь." />}
       </section>
 
       {resolving && <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setResolving(null); }}>
@@ -97,6 +116,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
           <form onSubmit={submitResolution}><label>Что было сделано?<textarea name="resolution" required minLength={3} maxLength={2000} rows={5} placeholder="Например: заменена петля дверцы" /></label><button className="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить результат'}</button></form>
         </section>
       </div>}
+      </div>
     </DashboardShell>
   );
 }

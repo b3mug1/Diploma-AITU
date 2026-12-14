@@ -1,0 +1,30 @@
+import React from 'react';
+
+const paths = {
+  lockers: 'M4 3h16v18H4z M12 3v18 M8 7h.5 M16 7h.5 M9 12v2 M15 12v2',
+  students: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21a7 7 0 0 1 14 0 M16 4a4 4 0 0 1 0 7 M18 15a7 7 0 0 1 4 6',
+  assignments: 'M7 4 3 8l4 4 M3 8h14 M17 12l4 4-4 4 M21 16H7',
+  repairs: 'M14.5 6.5a4 4 0 0 0 5 5L11 20a2.5 2.5 0 0 1-3.5-3.5l8.500-8.500 M14.5 6.5 17 4a4.5 4.5 0 0 0-5.500 5.500',
+  users: 'M12 3 4 6v6c0 5 3.500 7.500 8 9 4.500-1.500 8-4 8-9V6z M9 12l2 2 4-4',
+  notifications: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8 M10 21h4',
+  audit: 'M3 12a9 9 0 1 0 3-6.700L3 8 M3 3v5h5 M12 8v5l3 2',
+  reports: 'M4 20V10 M10 20V4 M16 20v-8 M22 20H2',
+  logout: 'M10 4H4v16h6 M15 8l4 4-4 4 M19 12H9',
+  refresh: 'M20 11a8 8 0 1 0-2 6 M20 5v6h-6',
+  plus: 'M12 5v14 M5 12h14',
+  upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14 M20 20l-4-4',
+  grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+  table: 'M3 5h18v14H3z M3 10h18 M9 10v9',
+  check: 'M5 13l4 4L19 7',
+  lock: 'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',
+};
+
+export function Icon({ name, size = 18 }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={paths[name] || paths.lockers} />
+    </svg>
+  );
+}

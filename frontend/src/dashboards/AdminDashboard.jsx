@@ -1,13 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { importCsv, listAll, request } from '../api/api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
+import { Donut } from '../ui/Donut';
+import { Icon } from '../ui/Icon';
+import { lockerCapacity, statusColors } from '../ui/locker';
+import { LockerMap } from '../ui/LockerMap';
+import { CountUp, useSkeleton } from '../ui/motion';
+import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 
 const tabs = [
-  { id: 'lockers', label: 'Шкафчики', icon: '▦' },
-  { id: 'students', label: 'Студенты', icon: '◉' },
-  { id: 'assignments', label: 'Назначения', icon: '⇄' },
-  { id: 'repairs', label: 'Ремонт', icon: '⚒' },
-  { id: 'users', label: 'Учётные записи', icon: '♙' },
+  { id: 'lockers', label: 'Шкафчики', icon: 'lockers' },
+  { id: 'students', label: 'Студенты', icon: 'students' },
+  { id: 'assignments', label: 'Назначения', icon: 'assignments' },
+  { id: 'repairs', label: 'Ремонт', icon: 'repairs' },
+  { id: 'users', label: 'Учётные записи', icon: 'users' },
 ];
 
 const roleNames = { admin: 'Администратор', student: 'Студент', technician: 'Техник' };
@@ -70,6 +76,8 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [dialog, setDialog] = useState(null);
   const [importErrors, setImportErrors] = useState(null);
   const [selected, setSelected] = useState([]);
+  const [view, setView] = useState('table');
+  const skeleton = useSkeleton(loading);
 
   function openDialog(next) {
     setImportErrors(null);
@@ -280,6 +288,22 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const allSelected = selectableAssignments.length > 0 && selectableAssignments.every((item) => selected.includes(item.id));
 
   const title = tabs.find((item) => item.id === tab)?.label || 'Шкафчики';
+  const showMap = tab === 'lockers' && view === 'map';
+  const places = data.lockers.reduce((sum, item) => sum + lockerCapacity(item.locker_type), 0);
+  const countBy = (list, status) => list.filter((item) => item.status === status).length;
+  const lockerSegments = [
+    ['available', 'Свободные'], ['occupied', 'Занятые'], ['maintenance', 'В ремонте'], ['out_of_service', 'Недоступные'],
+  ].map(([status, label]) => ({ label, value: countBy(data.lockers, status), color: statusColors[status] }));
+  const placeSegments = [
+    { label: 'Занято мест', value: activeAssignments.length, color: statusColors.occupied },
+    { label: 'Свободно мест', value: Math.max(places - activeAssignments.length, 0), color: statusColors.available },
+  ];
+  const repairSegments = [
+    ['Новые и назначенные', ['open', 'assigned'], statusColors.maintenance],
+    ['В работе', ['in_progress'], statusColors.occupied],
+    ['Решены', ['resolved'], statusColors.available],
+    ['Отменены', ['cancelled'], statusColors.out_of_service],
+  ].map(([label, statuses, color]) => ({ label, color, value: data.repairs.filter((item) => statuses.includes(item.status)).length }));
   const createLabel = { lockers: 'Добавить шкафчик', students: 'Добавить студента', assignments: 'Назначить шкафчик', users: 'Создать аккаунт' };
 
   return (
@@ -290,33 +314,44 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     >
       <section className="stats" aria-label="Сводка реестра">
         {[
-          ['Шкафчиков', data.lockers.length, 'Всего в реестре'],
-          ['Свободны', data.lockers.filter((item) => item.status === 'available').length, 'Доступны для назначения'],
-          ['Активные назначения', activeAssignments.length, 'Сейчас используются'],
-          ['Заявки в работе', activeRepairs.length, 'Открытые и назначенные'],
-        ].map(([label, value, hint], index) => (
-          <article key={label}><div className="stat-label">{label}<span>0{index + 1}</span></div><strong>{loading ? '—' : value}</strong><small>{hint}</small></article>
+          ['Шкафчиков', data.lockers.length, 'Всего в реестре', 'lockers', '#4f46e5'],
+          ['Свободны', countBy(data.lockers, 'available'), 'Доступны для назначения', 'check', '#0f9d74'],
+          ['Активные назначения', activeAssignments.length, 'Сейчас используются', 'assignments', '#0b87ad'],
+          ['Заявки в работе', activeRepairs.length, 'Открытые и назначенные', 'repairs', '#d97706'],
+        ].map(([label, value, hint, icon, tone]) => (
+          <article key={label} data-reveal style={{ '--tone': tone }}><div className="stat-label">{label}<Icon name={icon} /></div><strong>{skeleton ? '—' : <CountUp value={value} />}</strong><small>{hint}</small></article>
         ))}
       </section>
 
+      {tab === 'lockers' && (skeleton ? <CardsSkeleton /> : data.lockers.length > 0 && <div className="charts">
+        <Donut title="Статусы шкафчиков" caption="шкафчиков" segments={lockerSegments} />
+        <Donut title="Загрузка мест" caption="мест" segments={placeSegments} />
+        <Donut title="Заявки на ремонт" caption="заявок" segments={repairSegments} />
+      </div>)}
+
       <Feedback error={error} notice={notice} />
 
-      <section className="registry">
+      <section className="registry" data-reveal>
         <div className="registry-head">
           <div><h2>{title}</h2><p>Данные обновляются из защищённого API.</p></div>
           <div className="head-actions">
-            <button className="secondary" disabled={loading || busy} onClick={() => load()}>↻ Обновить</button>
+            {tab === 'lockers' && <div className="segmented" role="group" aria-label="Вид реестра">
+              <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="table" size={16} />Таблица</button>
+              <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}><Icon name="grid" size={16} />Карта</button>
+            </div>}
+            <button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />Обновить</button>
             {createLabel[tab] && <button disabled={loading || busy} onClick={() => openDialog(tab)}>+ {createLabel[tab]}</button>}
             {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>Импорт CSV</button>}
             {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>Завершить выбранные{selected.length > 0 ? ` (${selected.length})` : ''}</button>}
           </div>
         </div>
         <div className="toolbar">
-          <label className="search"><span aria-hidden="true">⌕</span><input aria-label="Поиск" placeholder="Поиск…" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          <label className="search"><Icon name="search" size={16} /><input aria-label="Поиск" placeholder="Поиск…" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
           {tab === 'lockers' && <select aria-label="Фильтр по статусу" value={lockerFilter} onChange={(e) => setLockerFilter(e.target.value)}><option value="">Все статусы</option><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select>}
           <span className="count">{rows.length} записей</span>
         </div>
-        <div className="table-wrap">
+        {skeleton ? <TableSkeleton /> : showMap ? (rows.length > 0 && <LockerMap lockers={rows} assignments={activeAssignments} studentById={studentById}
+          onEdit={(locker) => openDialog({ type: 'edit-locker', locker })} />) : <div className="table-wrap">
           {tab === 'lockers' && <table><thead><tr><th>Шкафчик</th><th>Расположение</th><th>Статус</th><th>Изменить статус</th><th>Действия</th></tr></thead><tbody>
             {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={`Статус ${item.locker_number}`} value={item.status} disabled={busy || loading || assignedLockerIds.has(item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>Изменить</button></td></tr>)}
           </tbody></table>}
@@ -332,8 +367,8 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           {tab === 'users' && <table><thead><tr><th>Пользователь</th><th>Роль</th><th>Связанный студент</th><th>Статус</th><th></th></tr></thead><tbody>
             {rows.map((item) => <tr key={item.id}><td><b>{item.username}</b></td><td>{roleNames[item.role] || item.role}</td><td>{item.student_id ? studentById[item.student_id]?.full_name || `#${item.student_id}` : '—'}</td><td><span className={`badge ${item.is_active ? 'status-available' : 'status-out_of_service'}`}>{item.is_active ? 'Активна' : 'Отключена'}</span></td><td className="action-cell">{item.id !== user.id && <><button className="text-button" disabled={busy} onClick={() => setDialog({ type: 'reset-password', account: item })}>Сбросить пароль</button>{item.is_active ? <button className="text-button danger-text" disabled={busy} onClick={() => deactivate(item)}>Отключить</button> : <button className="text-button" disabled={busy} onClick={() => save(`/users/${item.id}/activate`)}>Включить</button>}</>}</td></tr>)}
           </tbody></table>}
-        </div>
-        {!loading && rows.length === 0 && <EmptyState title={search ? 'Совпадений нет' : 'Записей пока нет'} detail={search ? 'Измените поисковый запрос.' : 'Добавьте первую запись или обновите список.'} />}
+        </div>}
+        {!skeleton && rows.length === 0 && <EmptyState title={search ? 'Совпадений нет' : 'Записей пока нет'} detail={search ? 'Измените поисковый запрос.' : 'Добавьте первую запись или обновите список.'} />}
       </section>
 
       {dialog && <AdminDialog

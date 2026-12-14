@@ -4,6 +4,7 @@ import { AdminDashboard } from './dashboards/AdminDashboard';
 import { AuthGate } from './auth/AuthGate';
 import { StudentDashboard } from './dashboards/StudentDashboard';
 import { TechnicianDashboard } from './dashboards/TechnicianDashboard';
+import { Splash } from './ui/Splash';
 import './styles/styles.css';
 
 function App({ user, onLogout, loggingOut }) {
@@ -16,6 +17,7 @@ function App({ user, onLogout, loggingOut }) {
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    <Splash />
     <AuthGate>{(auth) => <App {...auth} />}</AuthGate>
   </React.StrictMode>,
 );

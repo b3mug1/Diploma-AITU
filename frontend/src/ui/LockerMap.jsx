@@ -1,0 +1,56 @@
+import React, { useState } from 'react';
+import { StatusBadge } from '../layout/DashboardShell';
+import { useReveal } from './motion';
+import { lockerCapacity, lockerTypeName, statusColors } from './locker';
+
+function zoneName(locker) {
+  if (locker.block && locker.floor) return `Корпус ${locker.block} · ${locker.floor} этаж`;
+  return locker.location || 'Расположение не указано';
+}
+
+export function LockerMap({ lockers, assignments, studentById, onEdit }) {
+  const [selectedId, setSelectedId] = useState(null);
+  const ref = useReveal(lockers.map((item) => item.id).join());
+  const zones = new Map();
+  [...lockers]
+    .sort((a, b) => zoneName(a).localeCompare(zoneName(b)) || a.locker_number.localeCompare(b.locker_number))
+    .forEach((locker) => zones.set(zoneName(locker), [...(zones.get(zoneName(locker)) || []), locker]));
+  const holders = (id) => assignments.filter((item) => item.locker_id === id);
+  const selected = lockers.find((item) => item.id === selectedId);
+
+  return (
+    <div className="map" ref={ref}>
+      <div className="map-zones">
+        {[...zones].map(([name, items]) => (
+          <section key={name}>
+            <h3>{name}</h3>
+            <div className="map-grid">
+              {items.map((locker) => (
+                <button type="button" key={locker.id} data-reveal
+                  className={`map-door ${selectedId === locker.id ? 'is-selected' : ''}`}
+                  style={{ '--door': statusColors[locker.status] }}
+                  aria-label={`Шкафчик ${locker.locker_number}`} aria-pressed={selectedId === locker.id}
+                  onClick={() => setSelectedId(locker.id)}>
+                  <span className="map-vents" aria-hidden="true" />
+                  <b>{locker.locker_number}</b>
+                  <small>{holders(locker.id).length}/{lockerCapacity(locker.locker_type)}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <aside className="map-detail">
+        {selected ? <>
+          <h3>{selected.locker_number}</h3>
+          <StatusBadge status={selected.status} />
+          <p>{lockerTypeName(selected.locker_type)}</p>
+          <p>{zoneName(selected)}</p>
+          <h4>Занято мест: {holders(selected.id).length} из {lockerCapacity(selected.locker_type)}</h4>
+          <ul>{holders(selected.id).map((item) => <li key={item.id}>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</li>)}</ul>
+          <button type="button" className="secondary" onClick={() => onEdit(selected)}>Изменить</button>
+        </> : <p>Нажмите на дверцу, чтобы увидеть, кто занимает шкафчик.</p>}
+      </aside>
+    </div>
+  );
+}

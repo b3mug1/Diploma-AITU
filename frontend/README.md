@@ -161,3 +161,10 @@ The root README documents bootstrap, health checks, and shutdown commands.
 Session tokens remain in memory and are cleared on logout, session expiry, or
 page reload. Use synthetic records during development; do not enter real student
 information in this prototype.
+
+## Visual design
+
+Shared building blocks live in `src/ui/`: ring charts, the locker map and door
+art, loading skeletons and the opening animation. Motion uses
+[Anime.js](https://animejs.com) and is skipped when the system asks for reduced
+motion.

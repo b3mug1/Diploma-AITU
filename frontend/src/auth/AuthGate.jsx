@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { request, setToken } from '../api/api';
+import { Icon } from '../ui/Icon';
+import { LockerDoor } from '../ui/locker';
+import { useReveal } from '../ui/motion';
+
+const heroDoors = [
+  ['101', 'available'], ['102', 'occupied'], ['103', 'occupied'], ['104', 'maintenance'],
+  ['105', 'occupied'], ['106', 'available', true], ['107', 'occupied'], ['108', 'available'],
+];
 
 const roleNames = {
   admin: 'Администратор',
@@ -11,6 +19,7 @@ export function AuthGate({ children }) {
   const [user, setUser] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const page = useReveal(Boolean(user));
 
   useEffect(() => {
     const expired = () => {
@@ -64,10 +73,16 @@ export function AuthGate({ children }) {
   if (user) return children({ user, onLogout: logout, loggingOut: busy });
 
   return (
-    <main className="login-page">
-      <section className="modal login-card">
-        <a className="brand login-brand" href="/">aitu<span>®</span></a>
-        <div className="eyebrow">LOCKER MANAGEMENT SYSTEM</div>
+    <main className="login-page" ref={page}>
+      <section className="login-hero">
+        <h2 data-reveal>Шкафчики кампуса<br />в одном месте</h2>
+        <p data-reveal>Назначения, ремонт и уведомления для студентов и сотрудников Astana IT University.</p>
+        <div className="hero-wall">
+          {heroDoors.map(([number, status, open]) => <div data-reveal key={number}><LockerDoor number={number} status={status} open={open} /></div>)}
+        </div>
+      </section>
+      <section className="login-card" data-reveal>
+        <a className="brand login-brand" href="/"><span className="brand-mark"><Icon name="lock" size={20} /></span>AITU Lockers</a>
         <h1>Вход в систему</h1>
         <p>Войдите под своей учётной записью студента, администратора или техника.</p>
         <form onSubmit={login}>
