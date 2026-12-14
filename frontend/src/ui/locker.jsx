@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from './Icon';
+import { t } from '../i18n/i18n';
 
 export const statusColors = {
   available: '#12a150',
@@ -23,7 +24,7 @@ const shortTypes = {
 };
 
 export function lockerTypeName(type) {
-  return shortTypes[type] || 'Тип не указан';
+  return t(shortTypes[type] || 'Тип не указан');
 }
 
 export function lockerCapacity(type) {
@@ -48,14 +49,14 @@ export function LockerDoor({ number, status = 'occupied', type, open = false }) 
 
 /** Vertical tracking list. Dates are shown only for the first and the current step: the API stores no others. */
 export function RepairProgress({ status, created, updated }) {
-  if (status === 'cancelled') return <p className="progress-cancelled">Заявка отменена</p>;
+  if (status === 'cancelled') return <p className="progress-cancelled">{t('Заявка отменена')}</p>;
   const current = repairSteps.findIndex((step) => step.id === status);
   return (
-    <ol className="progress" aria-label="Ход ремонта">
+    <ol className="progress" aria-label={t('Ход ремонта')}>
       {repairSteps.map((step, index) => (
         <li key={step.id} className={index <= current ? 'is-done' : ''} aria-current={index === current ? 'step' : undefined}>
           <span className="progress-icon"><Icon name={step.icon} size={17} /></span>
-          <span>{step.label}{index === 0 && created && <small>{created}</small>}{index > 0 && index === current && updated && <small>{updated}</small>}</span>
+          <span>{t(step.label)}{index === 0 && created && <small>{created}</small>}{index > 0 && index === current && updated && <small>{updated}</small>}</span>
         </li>
       ))}
     </ol>

@@ -1,3 +1,5 @@
+import { t } from '../i18n/i18n';
+
 const base = '/api/v1';
 let token = null;
 export function setToken(value) { token = value; }
@@ -35,7 +37,7 @@ export async function request(path, { method = 'GET', body, rawBody } = {}) {
     const payload = await response.json().catch(() => ({}));
     const detail = payload?.detail;
     throw new ApiError(
-      apiMessage(detail) || `Ошибка запроса (${response.status}). Проверьте введённые данные.`,
+      apiMessage(detail) || t('Ошибка запроса ({status}). Проверьте введённые данные.', { status: response.status }),
       { status: response.status, detail },
     );
   }

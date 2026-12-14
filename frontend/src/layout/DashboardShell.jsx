@@ -8,6 +8,8 @@ import { ReportsPanel } from '../insights/ReportsPanel';
 import { Icon } from '../ui/Icon';
 import { useReveal } from '../ui/motion';
 import { useTableLabels } from '../ui/tableLabels';
+import { dateText, serverText, statusName, t } from '../i18n/i18n';
+import { LanguageSwitch } from '../i18n/LanguageSwitch';
 
 // Phones show this many sections in the bottom bar; the rest open with «Ещё».
 const PRIMARY_SECTIONS = 4;
@@ -69,7 +71,7 @@ export function DashboardShell({
   }, [user.id]);
   const extraNavigation = insightNavigation(user.role);
   const allowedInsightTab = extraNavigation.some(item => item.id === insightTab) ? insightTab : null;
-  const visibleTitle = extraNavigation.find(item => item.id === insightTab)?.label || title;
+  const visibleTitle = t(extraNavigation.find(item => item.id === insightTab)?.label) || title;
   const content = useReveal(insightTab || activeTab);
   const app = useTableLabels();
   const sections = [...navigation, ...extraNavigation];
@@ -89,47 +91,48 @@ export function DashboardShell({
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
         <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>AITU Lockers</span></a>
-        <nav aria-label="Разделы" className={moreOpen ? 'is-open' : ''}>
+        <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>
           {sections.map((item, index) => (
             <button
               key={item.id}
               className={`${current === item.id ? 'selected' : ''} ${sections.length > PRIMARY_SECTIONS + 1 && index >= PRIMARY_SECTIONS ? 'nav-extra' : ''}`}
               onClick={() => open(item.id)}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? t(item.label) : undefined}
               aria-current={current === item.id ? 'page' : undefined}
             >
               <span className="nav-icon"><Icon name={item.icon} size={20} /></span>
-              <span className="nav-label">{item.label}</span>
-              {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={`${unread} непрочитанных уведомлений`}>{unread}</span>}
+              <span className="nav-label">{t(item.label)}</span>
+              {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={t('{n} непрочитанных уведомлений', { n: unread })}>{unread}</span>}
             </button>
           ))}
           {sections.length > PRIMARY_SECTIONS + 1 && <button type="button" className={`nav-more ${hiddenIsCurrent ? 'selected' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen(value => !value)}>
-            <span className="nav-icon"><Icon name={moreOpen ? 'close' : 'more'} size={20} /></span><span className="nav-label">Ещё</span>
+            <span className="nav-icon"><Icon name={moreOpen ? 'close' : 'more'} size={20} /></span><span className="nav-label">{t('Ещё')}</span>
           </button>}
         </nav>
         <button type="button" className="sidebar-toggle" aria-expanded={!collapsed} onClick={toggleCollapsed}
-          aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'} title={collapsed ? 'Развернуть меню' : undefined}>
-          <span className="nav-icon"><Icon name="panel" size={20} /></span><span className="nav-label">Свернуть</span>
+          aria-label={collapsed ? t('Развернуть меню') : t('Свернуть меню')} title={collapsed ? t('Развернуть меню') : undefined}>
+          <span className="nav-icon"><Icon name="panel" size={20} /></span><span className="nav-label">{t('Свернуть')}</span>
         </button>
       </aside>
       <main>
         <header className="topbar">
           <div className="account" ref={menu}>
-            <button type="button" className="avatar" aria-label="Меню аккаунта" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
+            <button type="button" className="avatar" aria-label={t('Меню аккаунта')} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
             {menuOpen && <div className="account-menu">
-              <p><b>{user.username}</b><small>{roleNames[user.role] || user.role}</small></p>
-              <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />Сменить пароль</button>
-              <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}</button>
+              <p><b>{user.username}</b><small>{t(roleNames[user.role] || user.role)}</small></p>
+              <LanguageSwitch />
+              <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />{t('Сменить пароль')}</button>
+              <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
             </div>}
           </div>
           <span className="topbar-title" aria-hidden="true">AITU Lockers</span>
-          <button type="button" className="round-button" aria-label={`Открыть уведомления, непрочитанных: ${unread}`} onClick={() => open('notifications')}>
+          <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
             <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
           </button>
         </header>
         <section className="heading">
-          <h1>{greeting && !insightTab ? <>Привет, {user.username} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
-          <p>{insightTab ? 'События и обновления университетского пространства.' : subtitle}</p>
+          <h1>{greeting && !insightTab ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
+          <p>{insightTab ? t('События и обновления университетского пространства.') : subtitle}</p>
         </section>
         <div ref={content} className="content" key={insightTab || 'main'}>
         {allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />
@@ -144,31 +147,19 @@ export function DashboardShell({
 
 export function Feedback({ error, notice }) {
   return <>
-    {error && <div className="alert" role="alert">{error}</div>}
+    {error && <div className="alert" role="alert">{serverText(error)}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
   </>;
 }
 
-const statusNames = {
-  available: 'Свободен',
-  occupied: 'Занят',
-  maintenance: 'На ремонте',
-  out_of_service: 'Недоступен',
-  open: 'Новая',
-  assigned: 'Назначена',
-  in_progress: 'В работе',
-  resolved: 'Решена',
-  cancelled: 'Отменена',
-};
-
 export function StatusBadge({ status }) {
-  return <span className={`badge status-${status}`}>{statusNames[status] || status}</span>;
+  return <span className={`badge status-${status}`}>{statusName(status)}</span>;
 }
 
 export function formatDate(value) {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(date.getTime()) ? '—' : dateText(date);
 }
 
 export function EmptyState({ title, detail }) {

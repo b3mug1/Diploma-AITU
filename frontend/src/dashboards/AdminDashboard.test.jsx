@@ -231,9 +231,9 @@ describe('AdminDashboard', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Импортировать' }));
 
-    expect(await screen.findByText('Identifier already exists in registry.')).toBeTruthy();
+    expect(await screen.findByText('Такой номер или код уже есть в реестре.')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
-    const row = screen.getByText('Identifier already exists in registry.').closest('tr');
+    const row = screen.getByText('Такой номер или код уже есть в реестре.').closest('tr');
     expect(row.textContent).toContain('3');
     expect(row.textContent).toContain('student_code');
     expect(screen.queryByText(/Импортировано записей/)).toBeNull();
@@ -325,7 +325,7 @@ describe('AdminDashboard', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Новый свободный шкафчик' }), '2');
     await user.click(within(dialog).getByRole('button', { name: 'Подтвердить перенос' }));
 
-    expect(await within(dialog).findByText('Target locker is not available.')).toBeTruthy();
+    expect(await within(dialog).findByText('Новый шкафчик недоступен для назначения.')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByText(/Назначение перенесено/)).toBeNull();
   });

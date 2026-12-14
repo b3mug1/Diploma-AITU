@@ -162,6 +162,14 @@ Session tokens remain in memory and are cleared on logout, session expiry, or
 page reload. Use synthetic records during development; do not enter real student
 information in this prototype.
 
+## Languages
+
+The interface is available in Kazakh, Russian and English. The choice is made on
+the sign-in page or in the account menu and is kept in the browser; Russian is
+the default. In code, write the Russian text as `t('…')` and add its Kazakh and
+English versions to `src/i18n/translations.js`. API messages are translated in
+`src/i18n/serverMessages.js`. A test fails when a translation is missing.
+
 ## Visual design
 
 Shared building blocks live in `src/ui/`: ring charts, the locker map and door

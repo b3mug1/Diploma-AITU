@@ -7,6 +7,7 @@ import { lockerCapacity, statusColors } from '../ui/locker';
 import { LockerMap } from '../ui/LockerMap';
 import { CountUp, useSkeleton } from '../ui/motion';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
+import { serverText, t } from '../i18n/i18n';
 
 const tabs = [
   { id: 'lockers', label: 'Шкафчики', icon: 'lockers' },
@@ -51,16 +52,16 @@ function readFileText(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(new Error('Не удалось прочитать CSV-файл.'));
+    reader.onerror = () => reject(new Error(t('Не удалось прочитать CSV-файл.')));
     reader.readAsText(file, 'utf-8');
   });
 }
 
 function lockerLocation(location, block, floor, lockerType) {
-  const parts = [location || 'Расположение не указано'];
-  if (block) parts.push(`Корпус ${block}`);
-  if (floor) parts.push(`${floor} этаж`);
-  if (lockerType) parts.push(lockerTypeNames[lockerType] || lockerType);
+  const parts = [location || t('Расположение не указано')];
+  if (block) parts.push(t('Корпус {block}', { block }));
+  if (floor) parts.push(t('{floor} этаж', { floor }));
+  if (lockerType) parts.push(t(lockerTypeNames[lockerType] || lockerType));
   return parts.join(' · ');
 }
 
@@ -105,7 +106,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       if (keys.length === Object.keys(listPaths).length) loadedAll.current = true;
       return true;
     } catch (e) {
-      if (!quiet) setError(`Не удалось загрузить данные. ${e.message}`);
+      if (!quiet) setError(`${t('Не удалось загрузить данные.')} ${serverText(e.message)}`);
       return false;
     } finally {
       if (!quiet) setLoading(false);
@@ -114,7 +115,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
 
   useEffect(() => { load(); }, []);
 
-  async function save(path, body, method = 'POST', successMessage = 'Изменения сохранены.') {
+  async function save(path, body, method = 'POST', successMessage = t('Изменения сохранены.')) {
     setBusy(true);
     setError('');
     setNotice('');
@@ -122,7 +123,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       await request(path, { method, body });
       setDialog(null);
       const refreshed = await load({ only: listsChangedBy[path.split('/')[1]] });
-      setNotice(refreshed ? successMessage : `${successMessage} Список не обновился — нажмите «Обновить».`);
+      setNotice(refreshed ? successMessage : `${successMessage} ${t('Список не обновился — нажмите «Обновить».')}`);
     } catch (e) {
       setError(e.message);
       // A conflict usually means the registry changed meanwhile; refresh the
@@ -141,7 +142,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     const details = [values.block, values.floor, values.locker_type];
     const hasDetails = details.some(Boolean);
     if (hasDetails && !details.every(Boolean)) {
-      setError('Корпус, этаж и тип шкафчика указываются вместе.');
+      setError(t('Корпус, этаж и тип шкафчика указываются вместе.'));
       return null;
     }
     if (hasDetails) {
@@ -166,7 +167,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       const result = await importCsv(entity, csv);
       setDialog(null);
       const refreshed = await load({ only: listsChangedBy[entity] });
-      setNotice(`Импортировано записей: ${result?.created ?? 0}.${refreshed ? '' : ' Список не обновился — нажмите «Обновить».'}`);
+      setNotice(`${t('Импортировано записей: {n}.', { n: result?.created ?? 0 })}${refreshed ? '' : ` ${t('Список не обновился — нажмите «Обновить».')}`}`);
     } catch (e) {
       setImportErrors(Array.isArray(e.detail?.errors) ? e.detail.errors : null);
       setError(e.message);
@@ -195,14 +196,14 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       }, 'PATCH');
     } else if (dialog?.type === 'transfer-assignment') {
       if (!values.target_locker_id) {
-        setError('Выберите свободный шкафчик для переноса.');
+        setError(t('Выберите свободный шкафчик для переноса.'));
         return;
       }
       await save(
         `/assignments/${dialog.assignment.id}/transfer`,
         { target_locker_id: Number(values.target_locker_id) },
         'POST',
-        'Назначение перенесено.',
+        t('Назначение перенесено.'),
       );
     } else if (dialog?.type === 'end-bulk') {
       const ids = dialog.assignmentIds;
@@ -211,12 +212,12 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         '/assignments/end-bulk',
         { assignment_ids: ids },
         'POST',
-        `Завершено назначений: ${ids.length}.`,
+        t('Завершено назначений: {n}.', { n: ids.length }),
       );
     } else if (dialog?.type === 'import-csv') {
       const file = event.currentTarget.elements?.file?.files?.[0] ?? values.file;
       if (!file || !file.size) {
-        setError('Выберите CSV-файл.');
+        setError(t('Выберите CSV-файл.'));
         return;
       }
       await submitImport(dialog.entity, file);
@@ -232,7 +233,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       await save(`/repairs/${dialog.repair.id}/status`, { status: 'cancelled', resolution: values.resolution.trim() }, 'PATCH');
     } else if (dialog?.type === 'reset-password') {
       if (values.new_password !== values.confirm_password) {
-        setError('Новые пароли не совпадают.');
+        setError(t('Новые пароли не совпадают.'));
         return;
       }
       await save(`/users/${dialog.account.id}/reset-password`, { new_password: values.new_password });
@@ -241,7 +242,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
 
   async function deactivate(account) {
     if (account.id === user.id) return;
-    if (!window.confirm(`Отключить учётную запись «${account.username}»?`)) return;
+    if (!window.confirm(t('Отключить учётную запись «{name}»?', { name: account.username }))) return;
     await save(`/users/${account.id}/deactivate`, undefined);
   }
 
@@ -287,89 +288,89 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const selectableAssignments = tab === 'assignments' ? rows.filter((item) => !item.ended_at) : [];
   const allSelected = selectableAssignments.length > 0 && selectableAssignments.every((item) => selected.includes(item.id));
 
-  const title = tabs.find((item) => item.id === tab)?.label || 'Шкафчики';
+  const title = t(tabs.find((item) => item.id === tab)?.label || t('Шкафчики'));
   const showMap = tab === 'lockers' && view === 'map';
   const places = data.lockers.reduce((sum, item) => sum + lockerCapacity(item.locker_type), 0);
   const countBy = (list, status) => list.filter((item) => item.status === status).length;
   const lockerSegments = [
-    ['available', 'Свободные'], ['occupied', 'Занятые'], ['maintenance', 'В ремонте'], ['out_of_service', 'Недоступные'],
+    ['available', t('Свободные')], ['occupied', t('Занятые')], ['maintenance', t('В ремонте')], ['out_of_service', t('Недоступные')],
   ].map(([status, label]) => ({ label, value: countBy(data.lockers, status), color: statusColors[status] }));
   const placeSegments = [
-    { label: 'Занято мест', value: activeAssignments.length, color: statusColors.occupied },
-    { label: 'Свободно мест', value: Math.max(places - activeAssignments.length, 0), color: statusColors.available },
+    { label: t('Занято мест'), value: activeAssignments.length, color: statusColors.occupied },
+    { label: t('Свободно мест'), value: Math.max(places - activeAssignments.length, 0), color: statusColors.available },
   ];
   const repairSegments = [
-    ['Новые и назначенные', ['open', 'assigned'], statusColors.maintenance],
-    ['В работе', ['in_progress'], statusColors.occupied],
-    ['Решены', ['resolved'], statusColors.available],
-    ['Отменены', ['cancelled'], statusColors.out_of_service],
+    [t('Новые и назначенные'), ['open', 'assigned'], statusColors.maintenance],
+    [t('В работе'), ['in_progress'], statusColors.occupied],
+    [t('Решены'), ['resolved'], statusColors.available],
+    [t('Отменены'), ['cancelled'], statusColors.out_of_service],
   ].map(([label, statuses, color]) => ({ label, color, value: data.repairs.filter((item) => statuses.includes(item.status)).length }));
-  const createLabel = { lockers: 'Добавить шкафчик', students: 'Добавить студента', assignments: 'Назначить шкафчик', users: 'Создать аккаунт' };
+  const createLabel = { lockers: t('Добавить шкафчик'), students: t('Добавить студента'), assignments: t('Назначить шкафчик'), users: t('Создать аккаунт') };
 
   return (
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
       greeting={tab === 'lockers'}
-      title={title} subtitle="Администрирование реестров, назначений и заявок на ремонт."
+      title={title} subtitle={t('Администрирование реестров, назначений и заявок на ремонт.')}
       navigation={tabs} activeTab={tab} onTabChange={(next) => { setTab(next); setSearch(''); setSelected([]); }}
     >
-      <section className="stats" aria-label="Сводка реестра">
+      <section className="stats" aria-label={t('Сводка реестра')}>
         {[
-          ['Шкафчиков', data.lockers.length, 'Всего в реестре', 'lockers', '#1b6ef3'],
-          ['Свободны', countBy(data.lockers, 'available'), 'Доступны для назначения', 'check', '#12a150'],
-          ['Активные назначения', activeAssignments.length, 'Сейчас используются', 'assignments', '#0d0e12'],
-          ['Заявки в работе', activeRepairs.length, 'Открытые и назначенные', 'repairs', '#d97706'],
+          [t('Шкафчиков'), data.lockers.length, t('Всего в реестре'), 'lockers', '#1b6ef3'],
+          [t('Свободны'), countBy(data.lockers, 'available'), t('Доступны для назначения'), 'check', '#12a150'],
+          [t('Активные назначения'), activeAssignments.length, t('Сейчас используются'), 'assignments', '#0d0e12'],
+          [t('Заявки в работе'), activeRepairs.length, t('Открытые и назначенные'), 'repairs', '#d97706'],
         ].map(([label, value, hint, icon, tone]) => (
           <article key={label} data-reveal style={{ '--tone': tone }}><div className="stat-label">{label}<span className="stat-icon"><Icon name={icon} /></span></div><strong>{skeleton ? '—' : <CountUp value={value} />}</strong><small>{hint}</small></article>
         ))}
       </section>
 
       {tab === 'lockers' && (skeleton ? <CardsSkeleton /> : data.lockers.length > 0 && <div className="charts">
-        <Donut title="Статусы шкафчиков" caption="шкафчиков" segments={lockerSegments} />
-        <Donut title="Загрузка мест" caption="мест" segments={placeSegments} />
-        <Donut title="Заявки на ремонт" caption="заявок" segments={repairSegments} />
+        <Donut title={t('Статусы шкафчиков')} caption={t('шкафчиков')} segments={lockerSegments} />
+        <Donut title={t('Загрузка мест')} caption={t('мест')} segments={placeSegments} />
+        <Donut title={t('Заявки на ремонт')} caption={t('заявок')} segments={repairSegments} />
       </div>)}
 
       <Feedback error={error} notice={notice} />
 
       <section className="registry" data-reveal>
         <div className="registry-head">
-          <div><h2>{title}</h2><p>Данные обновляются из защищённого API.</p></div>
+          <div><h2>{title}</h2><p>{t('Данные обновляются из защищённого API.')}</p></div>
           <div className="head-actions">
-            {tab === 'lockers' && <div className="segmented" role="group" aria-label="Вид реестра">
-              <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="table" size={16} />Таблица</button>
-              <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}><Icon name="grid" size={16} />Карта</button>
+            {tab === 'lockers' && <div className="segmented" role="group" aria-label={t('Вид реестра')}>
+              <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="table" size={16} />{t('Таблица')}</button>
+              <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}><Icon name="grid" size={16} />{t('Карта')}</button>
             </div>}
-            <button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />Обновить</button>
+            <button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button>
             {createLabel[tab] && <button disabled={loading || busy} onClick={() => openDialog(tab)}>+ {createLabel[tab]}</button>}
-            {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>Импорт CSV</button>}
-            {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>Завершить выбранные{selected.length > 0 ? ` (${selected.length})` : ''}</button>}
+            {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>{t('Импорт CSV')}</button>}
+            {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>{t('Завершить выбранные')}{selected.length > 0 ? ` (${selected.length})` : ''}</button>}
           </div>
         </div>
         <div className="toolbar">
-          <label className="search"><Icon name="search" size={16} /><input aria-label="Поиск" placeholder="Поиск…" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-          {tab === 'lockers' && <select aria-label="Фильтр по статусу" value={lockerFilter} onChange={(e) => setLockerFilter(e.target.value)}><option value="">Все статусы</option><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select>}
-          <span className="count">{rows.length} записей</span>
+          <label className="search"><Icon name="search" size={16} /><input aria-label={t('Поиск')} placeholder={t('Поиск…')} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          {tab === 'lockers' && <select aria-label={t('Фильтр по статусу')} value={lockerFilter} onChange={(e) => setLockerFilter(e.target.value)}><option value="">{t('Все статусы')}</option><option value="available">{t('Свободен')}</option><option value="occupied">{t('Занят')}</option><option value="maintenance">{t('На ремонте')}</option><option value="out_of_service">{t('Недоступен')}</option></select>}
+          <span className="count">{t('{n} записей', { n: rows.length })}</span>
         </div>
         {skeleton ? <TableSkeleton /> : showMap ? (rows.length > 0 && <LockerMap lockers={rows} assignments={activeAssignments} studentById={studentById}
           onEdit={(locker) => openDialog({ type: 'edit-locker', locker })} />) : <div className="table-wrap">
-          {tab === 'lockers' && <table><thead><tr><th>Шкафчик</th><th>Расположение</th><th>Статус</th><th>Изменить статус</th><th>Действия</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={`Статус ${item.locker_number}`} value={item.status} disabled={busy || loading || assignedLockerIds.has(item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">Свободен</option><option value="occupied">Занят</option><option value="maintenance">На ремонте</option><option value="out_of_service">Недоступен</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>Изменить</button></td></tr>)}
+          {tab === 'lockers' && <table><thead><tr><th>{t('Шкафчик')}</th><th>{t('Расположение')}</th><th>{t('Статус')}</th><th>{t('Изменить статус')}</th><th>{t('Действия')}</th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={t('Статус {number}', { number: item.locker_number })} value={item.status} disabled={busy || loading || assignedLockerIds.has(item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">{t('Свободен')}</option><option value="occupied">{t('Занят')}</option><option value="maintenance">{t('На ремонте')}</option><option value="out_of_service">{t('Недоступен')}</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>{t('Изменить')}</button></td></tr>)}
           </tbody></table>}
-          {tab === 'students' && <table><thead><tr><th>Студент</th><th>Код</th><th>Активные шкафчики</th><th>Действия</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{assignmentsByStudent.get(item.id) || 0}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>Изменить</button></td></tr>)}
+          {tab === 'students' && <table><thead><tr><th>{t('Студент')}</th><th>{t('Код')}</th><th>{t('Активные шкафчики')}</th><th>{t('Действия')}</th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{assignmentsByStudent.get(item.id) || 0}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>{t('Изменить')}</button></td></tr>)}
           </tbody></table>}
-          {tab === 'assignments' && <table><thead><tr><th className="select-cell"><input type="checkbox" aria-label="Выбрать все активные назначения" checked={allSelected} disabled={busy || selectableAssignments.length === 0} onChange={toggleSelectedPage} /></th><th>Шкафчик</th><th>Студент</th><th>Дата начала</th><th>Состояние</th><th></th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={`Выбрать назначение #${item.id}`} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? 'Завершено' : 'Активно'}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>Передать</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>Завершить</button></>}</td></tr>)}
+          {tab === 'assignments' && <table><thead><tr><th className="select-cell" data-hint={t('Выбрать все активные')}><input type="checkbox" aria-label={t('Выбрать все активные назначения')} checked={allSelected} disabled={busy || selectableAssignments.length === 0} onChange={toggleSelectedPage} /></th><th>{t('Шкафчик')}</th><th>{t('Студент')}</th><th>{t('Дата начала')}</th><th>{t('Состояние')}</th><th></th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={t('Выбрать назначение #{id}', { id: item.id })} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? t('Завершено') : t('Активно')}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>{t('Передать')}</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>{t('Завершить')}</button></>}</td></tr>)}
           </tbody></table>}
-          {tab === 'repairs' && <table><thead><tr><th>Заявка</th><th>Шкафчик</th><th>Описание</th><th>Заявитель</th><th>Техник</th><th>Статус</th><th>Действия</th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td>#{item.id}<small className="table-subtext">{formatDate(item.created_at)}</small></td><td>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</td><td className="description-cell">{item.description}</td><td>{userById[item.reporter_id]?.username || `#${item.reporter_id}`}</td><td>{userById[item.technician_id]?.username || 'Не назначен'}</td><td><StatusBadge status={item.status} /></td><td className="action-cell">{['open', 'assigned'].includes(item.status) && activeTechnicians.length > 0 && <button className="text-button" disabled={busy} onClick={() => setDialog({ type: 'assign-repair', repair: item })}>{item.technician_id ? 'Переназначить' : 'Назначить'}</button>}{['open', 'assigned', 'in_progress'].includes(item.status) && <button className="text-button danger-text" disabled={busy} onClick={() => setDialog({ type: 'cancel-repair', repair: item })}>Закрыть</button>}</td></tr>)}
+          {tab === 'repairs' && <table><thead><tr><th>{t('Заявка')}</th><th>{t('Шкафчик')}</th><th>{t('Описание')}</th><th>{t('Заявитель')}</th><th>{t('Техник')}</th><th>{t('Статус')}</th><th>{t('Действия')}</th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td>#{item.id}<small className="table-subtext">{formatDate(item.created_at)}</small></td><td>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</td><td className="description-cell">{item.description}</td><td>{userById[item.reporter_id]?.username || `#${item.reporter_id}`}</td><td>{userById[item.technician_id]?.username || t('Не назначен')}</td><td><StatusBadge status={item.status} /></td><td className="action-cell">{['open', 'assigned'].includes(item.status) && activeTechnicians.length > 0 && <button className="text-button" disabled={busy} onClick={() => setDialog({ type: 'assign-repair', repair: item })}>{item.technician_id ? t('Переназначить') : t('Назначить')}</button>}{['open', 'assigned', 'in_progress'].includes(item.status) && <button className="text-button danger-text" disabled={busy} onClick={() => setDialog({ type: 'cancel-repair', repair: item })}>{t('Закрыть')}</button>}</td></tr>)}
           </tbody></table>}
-          {tab === 'users' && <table><thead><tr><th>Пользователь</th><th>Роль</th><th>Связанный студент</th><th>Статус</th><th></th></tr></thead><tbody>
-            {rows.map((item) => <tr key={item.id}><td><b>{item.username}</b></td><td>{roleNames[item.role] || item.role}</td><td>{item.student_id ? studentById[item.student_id]?.full_name || `#${item.student_id}` : '—'}</td><td><span className={`badge ${item.is_active ? 'status-available' : 'status-out_of_service'}`}>{item.is_active ? 'Активна' : 'Отключена'}</span></td><td className="action-cell">{item.id !== user.id && <><button className="text-button" disabled={busy} onClick={() => setDialog({ type: 'reset-password', account: item })}>Сбросить пароль</button>{item.is_active ? <button className="text-button danger-text" disabled={busy} onClick={() => deactivate(item)}>Отключить</button> : <button className="text-button" disabled={busy} onClick={() => save(`/users/${item.id}/activate`)}>Включить</button>}</>}</td></tr>)}
+          {tab === 'users' && <table><thead><tr><th>{t('Пользователь')}</th><th>{t('Роль')}</th><th>{t('Связанный студент')}</th><th>{t('Статус')}</th><th></th></tr></thead><tbody>
+            {rows.map((item) => <tr key={item.id}><td><b>{item.username}</b></td><td>{t(roleNames[item.role] || item.role)}</td><td>{item.student_id ? studentById[item.student_id]?.full_name || `#${item.student_id}` : '—'}</td><td><span className={`badge ${item.is_active ? 'status-available' : 'status-out_of_service'}`}>{item.is_active ? t('Активна') : t('Отключена')}</span></td><td className="action-cell">{item.id !== user.id && <><button className="text-button" disabled={busy} onClick={() => setDialog({ type: 'reset-password', account: item })}>{t('Сбросить пароль')}</button>{item.is_active ? <button className="text-button danger-text" disabled={busy} onClick={() => deactivate(item)}>{t('Отключить')}</button> : <button className="text-button" disabled={busy} onClick={() => save(`/users/${item.id}/activate`)}>{t('Включить')}</button>}</>}</td></tr>)}
           </tbody></table>}
         </div>}
-        {!skeleton && rows.length === 0 && <EmptyState title={search ? 'Совпадений нет' : 'Записей пока нет'} detail={search ? 'Измените поисковый запрос.' : 'Добавьте первую запись или обновите список.'} />}
+        {!skeleton && rows.length === 0 && <EmptyState title={search ? t('Совпадений нет') : t('Записей пока нет')} detail={search ? t('Измените поисковый запрос.') : t('Добавьте первую запись или обновите список.')} />}
       </section>
 
       {dialog && <AdminDialog
@@ -383,12 +384,12 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
 
 function LockerFields({ locker = {} }) {
   return <>
-    <label>Номер шкафчика<input name="locker_number" required maxLength={64} defaultValue={locker.locker_number || ''} placeholder="Например, A-101" /></label>
-    <label>Расположение<input name="location" maxLength={200} defaultValue={locker.location || ''} placeholder="Корпус A, 1 этаж" /></label>
-    <label>Корпус<select name="block" defaultValue={locker.block || ''}><option value="">Не указан</option>{lockerBlocks.map((block) => <option key={block} value={block}>{block}</option>)}</select></label>
-    <label>Этаж<select name="floor" defaultValue={locker.floor ?? ''}><option value="">Не указан</option>{lockerFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}</select></label>
-    <label>Тип шкафчика<select name="locker_type" defaultValue={locker.locker_type || ''}><option value="">Не указан</option>{lockerTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
-    <p className="form-hint">Корпус, этаж и тип указываются вместе либо не указываются вовсе. Общие шкафчики вмещают до двух студентов.</p>
+    <label>{t('Номер шкафчика')}<input name="locker_number" required maxLength={64} defaultValue={locker.locker_number || ''} placeholder={t('Например, A-101')} /></label>
+    <label>{t('Расположение')}<input name="location" maxLength={200} defaultValue={locker.location || ''} placeholder={t('Корпус A, 1 этаж')} /></label>
+    <label>{t('Корпус')}<select name="block" defaultValue={locker.block || ''}><option value="">{t('Не указан')}</option>{lockerBlocks.map((block) => <option key={block} value={block}>{block}</option>)}</select></label>
+    <label>{t('Этаж')}<select name="floor" defaultValue={locker.floor ?? ''}><option value="">{t('Не указан')}</option>{lockerFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}</select></label>
+    <label>{t('Тип шкафчика')}<select name="locker_type" defaultValue={locker.locker_type || ''}><option value="">{t('Не указан')}</option>{lockerTypes.map((type) => <option key={type.value} value={type.value}>{t(type.label)}</option>)}</select></label>
+    <p className="form-hint">{t('Корпус, этаж и тип указываются вместе либо не указываются вовсе. Общие шкафчики вмещают до двух студентов.')}</p>
   </>;
 }
 
@@ -404,55 +405,55 @@ function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, 
   const bulkAssignments = dialog?.type === 'end-bulk'
     ? dialog.assignmentIds.map((id) => data.assignments.find((item) => item.id === id)).filter(Boolean)
     : [];
-  let title = { lockers: 'Новый шкафчик', students: 'Новый студент', assignments: 'Назначить шкафчик', users: 'Создать учётную запись' }[dialog];
-  if (dialog?.type === 'edit-locker') title = `Изменить шкафчик: ${dialog.locker.locker_number}`;
-  if (dialog?.type === 'edit-student') title = `Изменить студента: ${dialog.student.full_name}`;
-  if (dialog?.type === 'import-csv') title = dialog.entity === 'students' ? 'Импорт студентов из CSV' : 'Импорт шкафчиков из CSV';
-  if (dialog?.type === 'assign-repair') title = `Назначить технику · заявка #${dialog.repair.id}`;
-  if (dialog?.type === 'cancel-repair') title = `Закрыть заявку #${dialog.repair.id}`;
-  if (dialog?.type === 'reset-password') title = `Сбросить пароль: ${dialog.account.username}`;
-  if (dialog?.type === 'transfer-assignment') title = `Передать назначение · шкафчик ${lockerName(transferAssignment.locker_id)}`;
-  if (dialog?.type === 'end-bulk') title = 'Завершить выбранные назначения';
+  let title = { lockers: t('Новый шкафчик'), students: t('Новый студент'), assignments: t('Назначить шкафчик'), users: t('Создать учётную запись') }[dialog];
+  if (dialog?.type === 'edit-locker') title = t('Изменить шкафчик: {number}', { number: dialog.locker.locker_number });
+  if (dialog?.type === 'edit-student') title = t('Изменить студента: {name}', { name: dialog.student.full_name });
+  if (dialog?.type === 'import-csv') title = dialog.entity === 'students' ? t('Импорт студентов из CSV') : t('Импорт шкафчиков из CSV');
+  if (dialog?.type === 'assign-repair') title = t('Назначить технику · заявка #{id}', { id: dialog.repair.id });
+  if (dialog?.type === 'cancel-repair') title = t('Закрыть заявку #{id}', { id: dialog.repair.id });
+  if (dialog?.type === 'reset-password') title = t('Сбросить пароль: {name}', { name: dialog.account.username });
+  if (dialog?.type === 'transfer-assignment') title = t('Передать назначение · шкафчик {number}', { number: lockerName(transferAssignment.locker_id) });
+  if (dialog?.type === 'end-bulk') title = t('Завершить выбранные назначения');
   const isConfirmation = dialog?.type === 'transfer-assignment' || dialog?.type === 'end-bulk';
 
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="dialog-title" className="modal">
-        <div className="modal-head"><h2 id="dialog-title">{title}</h2><button type="button" className="secondary close-button" aria-label="Закрыть" onClick={onClose}>×</button></div>
+        <div className="modal-head"><h2 id="dialog-title">{title}</h2><button type="button" className="secondary close-button" aria-label={t('Закрыть')} onClick={onClose}>×</button></div>
         <form onSubmit={onSubmit}>
-          {error && <p className="alert" role="alert">{error}</p>}
+          {error && <p className="alert" role="alert">{serverText(error)}</p>}
           {dialog === 'lockers' && <LockerFields />}
           {dialog?.type === 'edit-locker' && <LockerFields locker={dialog.locker} />}
-          {dialog === 'students' && <><label>ФИО студента<input name="full_name" required maxLength={200} /></label><label>Код студента<input name="student_code" required maxLength={64} /></label></>}
-          {dialog?.type === 'edit-student' && <><label>ФИО студента<input name="full_name" required maxLength={200} defaultValue={dialog.student.full_name} /></label><label>Код студента<input name="student_code" required maxLength={64} defaultValue={dialog.student.student_code} /></label></>}
-          {dialog === 'assignments' && <><label>Студент<select name="student_id" required defaultValue=""><option value="" disabled>Выберите студента</option>{data.students.map((item) => <option key={item.id} value={item.id}>{item.full_name} · {item.student_code}</option>)}</select></label><label>Свободный шкафчик<select name="locker_id" required defaultValue=""><option value="" disabled>Выберите шкафчик</option>{availableLockers.map((item) => <option key={item.id} value={item.id}>{item.locker_number} · {item.location || 'Расположение не указано'}</option>)}</select></label>{(!data.students.length || !availableLockers.length) && <p className="form-hint">Для назначения нужен студент и свободный шкафчик.</p>}</>}
-          {dialog === 'users' && <><label>Имя пользователя<input name="username" required minLength={1} maxLength={64} pattern="[A-Za-z0-9_.-]+" /></label><label>Пароль<input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /><small className="form-hint">Минимум 12 символов.</small></label><label>Роль<select name="role" value={role} onChange={(e) => setRole(e.target.value)}><option value="student">Студент</option><option value="technician">Техник</option><option value="admin">Администратор</option></select></label>{role === 'student' && <label>Связать со студентом<select name="student_id" required defaultValue=""><option value="" disabled>Выберите запись студента</option>{data.students.filter((student) => !data.users.some((account) => account.student_id === student.id)).map((student) => <option key={student.id} value={student.id}>{student.full_name} · {student.student_code}</option>)}</select></label>}</>}
-          {dialog?.type === 'assign-repair' && <label>Техник<select name="technician_id" required defaultValue={dialog.repair.technician_id || ''}><option value="" disabled>Выберите техника</option>{activeTechnicians.map((item) => <option key={item.id} value={item.id}>{item.username}</option>)}</select></label>}
-          {dialog?.type === 'cancel-repair' && <><p className="form-hint">Укажите причину закрытия заявки.</p><label>Причина<textarea name="resolution" required minLength={3} maxLength={2000} rows={4} /></label></>}
-          {dialog?.type === 'reset-password' && <><p className="form-hint">Все действующие сеансы пользователя завершатся.</p><label>Новый пароль<input name="new_password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label><label>Повторите пароль<input name="confirm_password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label></>}
+          {dialog === 'students' && <><label>{t('ФИО студента')}<input name="full_name" required maxLength={200} /></label><label>{t('Код студента')}<input name="student_code" required maxLength={64} /></label></>}
+          {dialog?.type === 'edit-student' && <><label>{t('ФИО студента')}<input name="full_name" required maxLength={200} defaultValue={dialog.student.full_name} /></label><label>{t('Код студента')}<input name="student_code" required maxLength={64} defaultValue={dialog.student.student_code} /></label></>}
+          {dialog === 'assignments' && <><label>{t('Студент')}<select name="student_id" required defaultValue=""><option value="" disabled>{t('Выберите студента')}</option>{data.students.map((item) => <option key={item.id} value={item.id}>{item.full_name} · {item.student_code}</option>)}</select></label><label>{t('Свободный шкафчик')}<select name="locker_id" required defaultValue=""><option value="" disabled>{t('Выберите шкафчик')}</option>{availableLockers.map((item) => <option key={item.id} value={item.id}>{item.locker_number} · {item.location || t('Расположение не указано')}</option>)}</select></label>{(!data.students.length || !availableLockers.length) && <p className="form-hint">{t('Для назначения нужен студент и свободный шкафчик.')}</p>}</>}
+          {dialog === 'users' && <><label>{t('Имя пользователя')}<input name="username" required minLength={1} maxLength={64} pattern="[A-Za-z0-9_.-]+" /></label><label>{t('Пароль')}<input name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /><small className="form-hint">{t('Минимум 12 символов.')}</small></label><label>{t('Роль')}<select name="role" value={role} onChange={(e) => setRole(e.target.value)}><option value="student">{t('Студент')}</option><option value="technician">{t('Техник')}</option><option value="admin">{t('Администратор')}</option></select></label>{role === 'student' && <label>{t('Связать со студентом')}<select name="student_id" required defaultValue=""><option value="" disabled>{t('Выберите запись студента')}</option>{data.students.filter((student) => !data.users.some((account) => account.student_id === student.id)).map((student) => <option key={student.id} value={student.id}>{student.full_name} · {student.student_code}</option>)}</select></label>}</>}
+          {dialog?.type === 'assign-repair' && <label>{t('Техник')}<select name="technician_id" required defaultValue={dialog.repair.technician_id || ''}><option value="" disabled>{t('Выберите техника')}</option>{activeTechnicians.map((item) => <option key={item.id} value={item.id}>{item.username}</option>)}</select></label>}
+          {dialog?.type === 'cancel-repair' && <><p className="form-hint">{t('Укажите причину закрытия заявки.')}</p><label>{t('Причина')}<textarea name="resolution" required minLength={3} maxLength={2000} rows={4} /></label></>}
+          {dialog?.type === 'reset-password' && <><p className="form-hint">{t('Все действующие сеансы пользователя завершатся.')}</p><label>{t('Новый пароль')}<input name="new_password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label><label>{t('Повторите пароль')}<input name="confirm_password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label></>}
           {dialog?.type === 'import-csv' && <>
-            <p className="form-hint">UTF-8, не более 1 МБ и 1000 строк. Колонки: {importColumns[dialog.entity]}. Импорт только создаёт записи: при любой ошибке не сохраняется ни одна строка.</p>
-            <label>CSV-файл<input name="file" type="file" accept=".csv,text/csv" /></label>
+            <p className="form-hint">{t('UTF-8, не более 1 МБ и 1000 строк. Колонки: {columns}. Импорт только создаёт записи: при любой ошибке не сохраняется ни одна строка.', { columns: t(importColumns[dialog.entity]) })}</p>
+            <label>{t('CSV-файл')}<input name="file" type="file" accept=".csv,text/csv" /></label>
             {importErrors?.length > 0 && <div className="import-errors">
-              <table><caption>Ошибки импорта</caption><thead><tr><th>Строка</th><th>Поле</th><th>Ошибка</th></tr></thead>
-                <tbody>{importErrors.map((item, index) => <tr key={`${item.row}-${item.field}-${index}`}><td>{item.row}</td><td>{item.field}</td><td>{item.message}</td></tr>)}</tbody></table>
+              <table><caption>{t('Ошибки импорта')}</caption><thead><tr><th>{t('Строка')}</th><th>{t('Поле')}</th><th>{t('Ошибка')}</th></tr></thead>
+                <tbody>{importErrors.map((item, index) => <tr key={`${item.row}-${item.field}-${index}`}><td>{item.row}</td><td>{item.field}</td><td>{serverText(item.message)}</td></tr>)}</tbody></table>
             </div>}
           </>}
           {dialog?.type === 'transfer-assignment' && <>
-            <p className="form-hint">Студент: {studentName(transferAssignment.student_id)}. Текущий шкафчик: {lockerName(transferAssignment.locker_id)}. Текущее назначение завершится, для нового шкафчика будет создано новое.</p>
-            <label>Новый свободный шкафчик<select name="target_locker_id" required defaultValue=""><option value="" disabled>Выберите шкафчик</option>{transferTargets.map((item) => <option key={item.id} value={item.id}>{item.locker_number} · {item.location || 'Расположение не указано'}</option>)}</select></label>
-            {transferTargets.length === 0 && <p className="form-hint">Свободных шкафчиков нет. Освободите шкафчик или завершите текущее назначение.</p>}
+            <p className="form-hint">{t('Студент: {student}. Текущий шкафчик: {locker}. Текущее назначение завершится, для нового шкафчика будет создано новое.', { student: studentName(transferAssignment.student_id), locker: lockerName(transferAssignment.locker_id) })}</p>
+            <label>{t('Новый свободный шкафчик')}<select name="target_locker_id" required defaultValue=""><option value="" disabled>{t('Выберите шкафчик')}</option>{transferTargets.map((item) => <option key={item.id} value={item.id}>{item.locker_number} · {item.location || t('Расположение не указано')}</option>)}</select></label>
+            {transferTargets.length === 0 && <p className="form-hint">{t('Свободных шкафчиков нет. Освободите шкафчик или завершите текущее назначение.')}</p>}
           </>}
           {dialog?.type === 'end-bulk' && <>
-            <p className="form-hint">Будут завершены выбранные назначения: {bulkAssignments.length}. Шкафчики освободятся, действие нельзя отменить.</p>
+            <p className="form-hint">{t('Будут завершены выбранные назначения: {n}. Шкафчики освободятся, действие нельзя отменить.', { n: bulkAssignments.length })}</p>
             <ul className="confirm-list">
               {bulkAssignments.map((item) => <li key={item.id}><span>{studentName(item.student_id)}</span><b>{lockerName(item.locker_id)}</b></li>)}
             </ul>
           </>}
-          {dialog === 'assignments' && (!data.students.length || !availableLockers.length) ? <button className="submit" disabled>Нет данных для назначения</button> : isConfirmation ? <div className="modal-actions">
-            <button type="button" className="secondary" onClick={onClose}>Отмена</button>
-            <button className="submit" disabled={busy || (dialog.type === 'transfer-assignment' && transferTargets.length === 0)}>{busy ? 'Сохраняем…' : dialog.type === 'transfer-assignment' ? 'Подтвердить перенос' : 'Подтвердить завершение'}</button>
-          </div> : <button className="submit" disabled={busy || (isRepair && dialog.type === 'assign-repair' && !activeTechnicians.length)}>{busy ? 'Сохраняем…' : dialog?.type === 'import-csv' ? 'Импортировать' : 'Сохранить'}</button>}
+          {dialog === 'assignments' && (!data.students.length || !availableLockers.length) ? <button className="submit" disabled>{t('Нет данных для назначения')}</button> : isConfirmation ? <div className="modal-actions">
+            <button type="button" className="secondary" onClick={onClose}>{t('Отмена')}</button>
+            <button className="submit" disabled={busy || (dialog.type === 'transfer-assignment' && transferTargets.length === 0)}>{busy ? t('Сохраняем…') : dialog.type === 'transfer-assignment' ? t('Подтвердить перенос') : t('Подтвердить завершение')}</button>
+          </div> : <button className="submit" disabled={busy || (isRepair && dialog.type === 'assign-repair' && !activeTechnicians.length)}>{busy ? t('Сохраняем…') : dialog?.type === 'import-csv' ? t('Импортировать') : t('Сохранить')}</button>}
         </form>
       </section>
     </div>

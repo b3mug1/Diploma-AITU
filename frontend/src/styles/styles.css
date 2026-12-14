@@ -11,7 +11,7 @@
   --accent-soft: #e6effe;
   --radius: 26px;
   --shadow: 0 1px 2px #0d0e120a, 0 12px 32px #0d0e120d;
-  --bar: 264px;
+  --bar: 284px;
   font-family: Onest, system-ui, sans-serif;
   font-size: 15px;
   color: var(--ink);
@@ -90,6 +90,7 @@ main { margin-left: var(--bar); padding: 16px 28px 40px 20px; max-width: 1680px;
 .dot { position: absolute; top: 12px; right: 13px; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: #e11d48; }
 .account-menu { position: absolute; top: 58px; right: 0; width: 250px; padding: 8px; background: var(--surface); border-radius: 24px; box-shadow: 0 24px 60px #0d0e1233; animation: rise .22s ease; }
 .account-menu p { margin: 0; padding: 12px 14px; overflow-wrap: anywhere; }
+.account-menu .language-switch { display: grid; grid-template-columns: repeat(3, 1fr); margin: 2px 6px 8px; }
 .account-menu small { display: block; color: var(--muted); }
 .menu-item { width: 100%; justify-content: flex-start; gap: 12px; background: transparent; color: var(--ink); }
 .menu-item.danger-text { color: #c01339; }
@@ -305,8 +306,10 @@ th:last-child:not(:first-child) { text-align: right; }
 .login-hero .door { background: linear-gradient(140deg, #4a505c, #23262d 60%, #191b20); box-shadow: inset 0 0 0 1px #ffffff26, 0 8px 18px #0008; }
 .login-hero .door-vents i { background: #ffffff2e; }
 .login-card { align-self: center; justify-self: center; width: min(430px, 100%); padding: 28px; }
-.login-brand { margin-bottom: 44px; padding: 0; color: var(--ink); }
+.login-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 44px; }
+.login-brand { padding: 0; color: var(--ink); }
 .login-card h1 { font-size: 2.2rem; }
+.login-card .language-switch { background: var(--surface); box-shadow: var(--shadow); }
 .login-card h1 + p { color: var(--muted); line-height: 1.55; }
 .login-card form label { margin: 18px 0; }
 .login-card input { padding: 15px 20px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); }
@@ -378,7 +381,7 @@ th:last-child:not(:first-child) { text-align: right; }
   .table-wrap thead tr { display: flex; }
   .table-wrap thead th { display: none; }
   .table-wrap thead th.select-cell { display: flex; flex: 1; align-items: center; gap: 10px; width: auto; padding: 4px 14px 12px; }
-  .table-wrap thead th.select-cell::after { content: 'Выбрать все активные'; }
+  .table-wrap thead th.select-cell::after { content: attr(data-hint); }
   .table-wrap tbody tr { padding: 8px 4px; border-radius: 22px; background: var(--soft); }
   .table-wrap tbody tr td { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-width: 0; max-width: none; padding: 6px 14px; border-radius: 0; background: transparent; text-align: right; overflow-wrap: anywhere; }
   .table-wrap td::before { content: attr(data-label); color: var(--muted); font-size: .82rem; text-align: left; }
@@ -397,7 +400,8 @@ th:last-child:not(:first-child) { text-align: right; }
   :root { --bar: 116px; }
   .sidebar { align-items: center; padding: 16px 6px; scrollbar-width: none; }
   .sidebar .brand > span:last-child, .sidebar-toggle { display: none; }
-  nav { margin-top: 16px; gap: 2px; width: 100%; }
+  nav { margin-top: 16px; gap: 2px; width: 100%; grid-template-columns: minmax(0, 1fr); }
+  .nav-label { max-width: 100%; }
   nav button, nav button.selected { position: relative; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 2px; border-radius: 18px; background: transparent; font-size: .7rem; line-height: 1.15; text-align: center; }
   .nav-badge { position: absolute; top: 1px; right: 14px; min-width: 20px; padding: 1px 5px; border: 2px solid var(--surface); }
   main { padding: 16px 18px 32px 4px; }
@@ -471,6 +475,8 @@ th:last-child:not(:first-child) { text-align: right; }
   .hero-wall > div:nth-child(n + 5) { display: none; }
   .login-card { align-self: stretch; width: 100%; margin-top: -30px; padding: 26px 22px 32px; border-radius: 30px 30px 0 0; background: var(--canvas); }
   .login-brand { display: none; }
+  .login-top { margin-bottom: 24px; }
+  .login-card .language-switch { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
   .login-card h1 { font-size: 1.9rem; }
 }
 

@@ -3,6 +3,7 @@ import { listAll, request } from '../api/api';
 import { formatDate } from '../layout/DashboardShell';
 import { InsightFrame } from './InsightFrame';
 import { useInsightResource } from './useInsightResource';
+import { serverText, t } from '../i18n/i18n';
 
 export function NotificationsPanel() {
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -21,22 +22,22 @@ export function NotificationsPanel() {
     setBusy(id); setError(''); setNotice('');
     try {
       const updated = await request(`/notifications/${id}/read`, { method: 'POST' });
-      if (mounted.current) { setReadItems(items => ({ ...items, [id]: updated })); setNotice('Уведомление отмечено как прочитанное.'); window.dispatchEvent(new Event('notifications-changed')); }
+      if (mounted.current) { setReadItems(items => ({ ...items, [id]: updated })); setNotice(t('Уведомление отмечено как прочитанное.')); window.dispatchEvent(new Event('notifications-changed')); }
     } catch (e) { if (mounted.current) setError(e.message); }
     finally { if (mounted.current) setBusy(null); }
   }
 
   return <>
-    {error && <p className="alert" role="alert">{error}</p>}
+    {error && <p className="alert" role="alert">{serverText(error)}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <InsightFrame title="Уведомления" subtitle="Сообщения вашей учётной записи, сначала новые."
-    resource={resource} empty={!rows.length} emptyTitle={unreadOnly ? 'Непрочитанных уведомлений нет' : 'Уведомлений пока нет'}
-    emptyDetail="Уведомления о назначениях и заявках появятся здесь."
-    tools={<label className="checkbox-label"><input type="checkbox" checked={unreadOnly} onChange={e => { setUnreadOnly(e.target.checked); setError(''); setNotice(''); }} />Только непрочитанные</label>}>
+    <InsightFrame title={t('Уведомления')} subtitle={t('Сообщения вашей учётной записи, сначала новые.')}
+    resource={resource} empty={!rows.length} emptyTitle={unreadOnly ? t('Непрочитанных уведомлений нет') : t('Уведомлений пока нет')}
+    emptyDetail={t('Уведомления о назначениях и заявках появятся здесь.')}
+    tools={<label className="checkbox-label"><input type="checkbox" checked={unreadOnly} onChange={e => { setUnreadOnly(e.target.checked); setError(''); setNotice(''); }} />{t('Только непрочитанные')}</label>}>
     <ul className="notification-list">{rows.map(item => <li key={item.id} className={item.read_at ? '' : 'notification-unread'}>
-      <div className="notification-heading"><h3>{item.title}</h3><span className={`badge ${item.read_at ? '' : 'status-available'}`}>{item.read_at ? 'Прочитано' : 'Новое'}</span></div>
-      <p>{item.message}</p><div className="notification-meta"><time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
-        {item.read_at ? <span>Прочитано: {formatDate(item.read_at)}</span> : <button className="secondary" disabled={busy !== null} onClick={() => markRead(item.id)}>{busy === item.id ? 'Сохраняем…' : 'Отметить прочитанным'}</button>}</div>
+      <div className="notification-heading"><h3>{serverText(item.title)}</h3><span className={`badge ${item.read_at ? '' : 'status-available'}`}>{item.read_at ? t('Прочитано') : t('Новое')}</span></div>
+      <p>{serverText(item.message)}</p><div className="notification-meta"><time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
+        {item.read_at ? <span>{t('Прочитано: {date}', { date: formatDate(item.read_at) })}</span> : <button className="secondary" disabled={busy !== null} onClick={() => markRead(item.id)}>{busy === item.id ? t('Сохраняем…') : t('Отметить прочитанным')}</button>}</div>
     </li>)}</ul>
     </InsightFrame></>;
 }

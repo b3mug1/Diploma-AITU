@@ -33,7 +33,7 @@ describe('notifications', () => {
     listAll.mockResolvedValue([notification]);
     request.mockResolvedValue({ ...notification, read_at: '2026-11-09T10:00:00Z' });
     render(<NotificationsPanel />);
-    await screen.findByText(notification.title);
+    await screen.findByText('Шкафчик назначен');
     await user.click(screen.getByRole('checkbox'));
     await waitFor(() => expect(listAll).toHaveBeenLastCalledWith('/notifications?unread_only=true'));
     await user.click(await screen.findByRole('button', { name: 'Отметить прочитанным' }));

@@ -3,6 +3,7 @@ import { listAll } from '../api/api';
 import { formatDate } from '../layout/DashboardShell';
 import { InsightFrame } from './InsightFrame';
 import { useInsightResource } from './useInsightResource';
+import { t } from '../i18n/i18n';
 
 function formatSnapshotValue(value) {
   if (value === null || value === undefined) return '—';
@@ -17,11 +18,11 @@ function changedFields(before, after) {
 
 function ChangeSummary({ before, after }) {
   if (!before && !after) return <span className="audit-diff-empty">—</span>;
-  if (!after) return <span className="audit-diff-empty">Удалено</span>;
+  if (!after) return <span className="audit-diff-empty">{t('Удалено')}</span>;
   const fields = changedFields(before, after);
-  if (!fields.length) return <span className="audit-diff-empty">Без изменений</span>;
+  if (!fields.length) return <span className="audit-diff-empty">{t('Без изменений')}</span>;
   return <div className="audit-diff">
-    {!before && <span className="audit-diff-note">Создано</span>}
+    {!before && <span className="audit-diff-note">{t('Создано')}</span>}
     <ul>
       {fields.map((field) => <li key={field}>
         <code>{field}</code>
@@ -46,16 +47,16 @@ export function AuditPanel() {
     setFilters({ action: values.get('action').trim(), actor: values.get('actor') });
   }
 
-  return <InsightFrame title="История действий" subtitle="Аудит изменений: сначала последние события. Только для администраторов."
-    resource={resource} empty={!resource.data?.length} emptyTitle="Событий не найдено"
-    emptyDetail="Измените фильтры или дождитесь новых действий в системе."
+  return <InsightFrame title={t('История действий')} subtitle={t('Аудит изменений: сначала последние события. Только для администраторов.')}
+    resource={resource} empty={!resource.data?.length} emptyTitle={t('Событий не найдено')}
+    emptyDetail={t('Измените фильтры или дождитесь новых действий в системе.')}
     tools={<form className="audit-filters" onSubmit={applyFilters}>
-      <label>Действие (точное совпадение)<input name="action" maxLength={64} placeholder="Например, assignment.created" /></label>
-      <label>ID пользователя<input name="actor" type="number" min="1" step="1" placeholder="Любой" /></label>
-      <button type="submit">Применить</button>
-      <button type="reset" className="secondary" onClick={() => setFilters({ action: '', actor: '' })}>Сбросить</button>
+      <label>{t('Действие (точное совпадение)')}<input name="action" maxLength={64} placeholder={t('Например, assignment.created')} /></label>
+      <label>{t('ID пользователя')}<input name="actor" type="number" min="1" step="1" placeholder={t('Любой')} /></label>
+      <button type="submit">{t('Применить')}</button>
+      <button type="reset" className="secondary" onClick={() => setFilters({ action: '', actor: '' })}>{t('Сбросить')}</button>
     </form>}>
-    <div className="table-wrap"><table><caption className="sr-only">События аудита</caption><thead><tr><th>Дата</th><th>Пользователь</th><th>Действие</th><th>Объект</th><th>ID объекта</th><th>Изменения</th></tr></thead>
-      <tbody>{resource.data?.map(item => <tr key={item.id}><td>{formatDate(item.occurred_at)}</td><td>{item.actor_username}<small className="table-subtext">{item.actor_id ? `ID ${item.actor_id}` : 'Системное событие'}</small></td><td>{item.action}</td><td>{item.entity_type}</td><td>#{item.entity_id}</td><td className="audit-diff-cell"><ChangeSummary before={item.before} after={item.after} /></td></tr>)}</tbody></table></div>
+    <div className="table-wrap"><table><caption className="sr-only">{t('События аудита')}</caption><thead><tr><th>{t('Дата')}</th><th>{t('Пользователь')}</th><th>{t('Действие')}</th><th>{t('Объект')}</th><th>{t('ID объекта')}</th><th>{t('Изменения')}</th></tr></thead>
+      <tbody>{resource.data?.map(item => <tr key={item.id}><td>{formatDate(item.occurred_at)}</td><td>{item.actor_username}<small className="table-subtext">{item.actor_id ? `ID ${item.actor_id}` : t('Системное событие')}</small></td><td>{item.action}</td><td>{item.entity_type}</td><td>#{item.entity_id}</td><td className="audit-diff-cell"><ChangeSummary before={item.before} after={item.after} /></td></tr>)}</tbody></table></div>
   </InsightFrame>;
 }

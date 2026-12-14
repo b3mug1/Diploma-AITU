@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n/i18n';
 
 // Ignore responses from an old filter or an unmounted screen.
 export function useInsightResource(loader, key = '') {
@@ -11,7 +12,7 @@ export function useInsightResource(loader, key = '') {
     setState({ data: null, loading: true, error: '' });
     Promise.resolve().then(() => loaderRef.current()).then(
       data => { if (current) setState({ data, loading: false, error: '' }); },
-      error => { if (current) setState({ data: null, loading: false, error: error.message || 'Не удалось загрузить данные.' }); },
+      error => { if (current) setState({ data: null, loading: false, error: error.message || t('Не удалось загрузить данные.') }); },
     );
     return () => { current = false; };
   }, [key, revision]);

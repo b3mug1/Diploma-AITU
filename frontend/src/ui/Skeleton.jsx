@@ -1,10 +1,11 @@
 import React from 'react';
+import { t } from '../i18n/i18n';
 
 export function Skeleton({ width = '100%', height = 14, radius = 8 }) {
   return <span className="skeleton" style={{ width, height, borderRadius: radius }} />;
 }
 
-export function TableSkeleton({ rows = 6, label = 'Загружаем данные…' }) {
+export function TableSkeleton({ rows = 6, label = t('Загружаем данные…') }) {
   return (
     <div className="skeleton-table" role="status">
       <span className="sr-only">{label}</span>

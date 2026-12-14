@@ -6,6 +6,7 @@ import { RepairProgress, statusColors } from '../ui/locker';
 import { CountUp, useReveal, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
 import { CardsSkeleton } from '../ui/Skeleton';
+import { serverText, t } from '../i18n/i18n';
 
 const navigation = [{ id: 'queue', label: 'Очередь ремонта', icon: 'repairs' }];
 
@@ -32,7 +33,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
       setLockers({ ...known, ...Object.fromEntries(lockerRows.map((item) => [item.id, item])) });
       return true;
     } catch (e) {
-      setError(`Не удалось загрузить очередь ремонта. ${e.message}`);
+      setError(`${t('Не удалось загрузить очередь ремонта.')} ${serverText(e.message)}`);
       return false;
     } finally {
       setLoading(false);
@@ -52,7 +53,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
       });
       setResolving(null);
       const refreshed = await load(lockers);
-      setNotice(refreshed ? 'Заявка обновлена.' : 'Заявка обновлена, но очередь не загрузилась. Нажмите «Обновить».');
+      setNotice(refreshed ? t('Заявка обновлена.') : t('Заявка обновлена, но очередь не загрузилась. Нажмите «Обновить».'));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -74,46 +75,46 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   });
 
   const segments = [
-    ['assigned', 'Ждут начала', statusColors.maintenance],
-    ['in_progress', 'В работе', statusColors.occupied],
-    ['resolved', 'Решены', statusColors.available],
-    ['cancelled', 'Отменены', statusColors.out_of_service],
+    ['assigned', t('Ждут начала'), statusColors.maintenance],
+    ['in_progress', t('В работе'), statusColors.occupied],
+    ['resolved', t('Решены'), statusColors.available],
+    ['cancelled', t('Отменены'), statusColors.out_of_service],
   ].map(([status, label, color]) => ({ label, color, value: repairs.filter((item) => item.status === status).length }));
 
   return (
     <DashboardShell
       user={user} onLogout={onLogout} loggingOut={loggingOut}
-      greeting title="Очередь ремонта" subtitle="Просматривайте назначенные заявки и фиксируйте результат ремонта."
+      greeting title={t('Очередь ремонта')} subtitle={t('Просматривайте назначенные заявки и фиксируйте результат ремонта.')}
       navigation={navigation} activeTab="queue"
     >
       <Feedback error={error} notice={notice} />
       <div ref={page}>
-      <section className="stats technician-stats" aria-label="Сводка заявок">
-        <article data-reveal><div className="stat-label">Всего назначено<span className="stat-icon"><Icon name="repairs" /></span></div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>Заявки в вашей очереди</small></article>
-        <article data-reveal style={{ '--tone': statusColors.maintenance }}><div className="stat-label">Требуют действия<span className="stat-icon"><Icon name="alert" /></span></div><strong>{skeleton ? '—' : <CountUp value={activeCount} />}</strong><small>Назначенные и выполняемые</small></article>
+      <section className="stats technician-stats" aria-label={t('Сводка заявок')}>
+        <article data-reveal><div className="stat-label">{t('Всего назначено')}<span className="stat-icon"><Icon name="repairs" /></span></div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>{t('Заявки в вашей очереди')}</small></article>
+        <article data-reveal style={{ '--tone': statusColors.maintenance }}><div className="stat-label">{t('Требуют действия')}<span className="stat-icon"><Icon name="alert" /></span></div><strong>{skeleton ? '—' : <CountUp value={activeCount} />}</strong><small>{t('Назначенные и выполняемые')}</small></article>
       </section>
-      <div className="content-toolbar"><span>{loading ? 'Загружаем…' : 'Показаны заявки, назначенные вашей учётной записи.'}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />Обновить</button></div>
+      <div className="content-toolbar"><span>{loading ? t('Загружаем…') : t('Показаны заявки, назначенные вашей учётной записи.')}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button></div>
 
       {skeleton && <CardsSkeleton height={280} />}
-      {!skeleton && repairs.length > 0 && <div className="charts"><Donut title="Мои заявки по статусам" caption="заявок" segments={segments} /></div>}
+      {!skeleton && repairs.length > 0 && <div className="charts"><Donut title={t('Мои заявки по статусам')} caption={t('заявок')} segments={segments} /></div>}
 
       <section className="card-grid">
         {!skeleton && sortedRepairs.map((item) => <article className="workflow-card" key={item.id} data-reveal>
-          <div className="workflow-card-top"><div><span className="eyebrow">ЗАЯВКА #{item.id}</span><h2>{lockers[item.locker_id]?.locker_number || `Шкафчик #${item.locker_id}`}</h2></div><StatusBadge status={item.status} /></div>
+          <div className="workflow-card-top"><div><span className="eyebrow">{t('ЗАЯВКА #{id}', { id: item.id })}</span><h2>{lockers[item.locker_id]?.locker_number || t('Шкафчик #{id}', { id: item.locker_id })}</h2></div><StatusBadge status={item.status} /></div>
           <p className="workflow-description">{item.description}</p>
           <RepairProgress status={item.status} created={formatDate(item.created_at)} updated={item.updated_at && formatDate(item.updated_at)} />
-          <dl className="detail-list"><div><dt>Расположение</dt><dd>{lockers[item.locker_id]?.location || 'Не указано'}</dd></div><div><dt>Получена</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>Последнее изменение</dt><dd>{formatDate(item.updated_at)}</dd></div></dl>
-          {item.resolution && <div className="resolution-note"><strong>Результат:</strong> {item.resolution}</div>}
-          {item.status === 'assigned' && <button className="submit" disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>Начать работу</button>}
-          {item.status === 'in_progress' && <button className="submit" disabled={busy} onClick={() => setResolving(item)}>Завершить ремонт</button>}
+          <dl className="detail-list"><div><dt>{t('Расположение')}</dt><dd>{lockers[item.locker_id]?.location || t('Не указано')}</dd></div><div><dt>{t('Получена')}</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>{t('Последнее изменение')}</dt><dd>{formatDate(item.updated_at)}</dd></div></dl>
+          {item.resolution && <div className="resolution-note"><strong>{t('Результат:')}</strong> {item.resolution}</div>}
+          {item.status === 'assigned' && <button className="submit" disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>{t('Начать работу')}</button>}
+          {item.status === 'in_progress' && <button className="submit" disabled={busy} onClick={() => setResolving(item)}>{t('Завершить ремонт')}</button>}
         </article>)}
-        {!skeleton && repairs.length === 0 && <EmptyState title="Очередь пуста" detail="Назначенные вам заявки появятся здесь." />}
+        {!skeleton && repairs.length === 0 && <EmptyState title={t('Очередь пуста')} detail={t('Назначенные вам заявки появятся здесь.')} />}
       </section>
 
       {resolving && <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setResolving(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="resolution-title" className="modal">
-          <div className="modal-head"><h2 id="resolution-title">Результат ремонта · заявка #{resolving.id}</h2><button className="secondary close-button" disabled={busy} aria-label="Закрыть" onClick={() => setResolving(null)}>×</button></div>
-          <form onSubmit={submitResolution}><label>Что было сделано?<textarea name="resolution" required minLength={3} maxLength={2000} rows={5} placeholder="Например: заменена петля дверцы" /></label><button className="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить результат'}</button></form>
+          <div className="modal-head"><h2 id="resolution-title">{t('Результат ремонта · заявка #{id}', { id: resolving.id })}</h2><button className="secondary close-button" disabled={busy} aria-label={t('Закрыть')} onClick={() => setResolving(null)}>×</button></div>
+          <form onSubmit={submitResolution}><label>{t('Что было сделано?')}<textarea name="resolution" required minLength={3} maxLength={2000} rows={5} placeholder={t('Например: заменена петля дверцы')} /></label><button className="submit" disabled={busy}>{busy ? t('Сохраняем…') : t('Сохранить результат')}</button></form>
         </section>
       </div>}
       </div>
