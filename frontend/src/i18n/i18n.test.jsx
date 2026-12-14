@@ -39,10 +39,17 @@ it('switches the interface at once and remembers the choice', () => {
   function Root() { useLanguage(); return <AuthGate>{() => null}</AuthGate>; }
   render(<Root />);
   expect(screen.getByRole('heading', { name: 'Вход в систему' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'English' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Язык интерфейса: Русский' }));
   fireEvent.click(screen.getByRole('button', { name: 'English' }));
+  expect(screen.queryByRole('button', { name: 'Қазақша' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
   expect(document.documentElement.lang).toBe('en');
   expect(localStorage.getItem('language')).toBe('en');
+  fireEvent.click(screen.getByRole('button', { name: 'Interface language: English' }));
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('button', { name: 'Қазақша' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Interface language: English' }));
   fireEvent.click(screen.getByRole('button', { name: 'Қазақша' }));
   expect(screen.getByRole('heading', { name: 'Жүйеге кіру' })).toBeTruthy();
 });

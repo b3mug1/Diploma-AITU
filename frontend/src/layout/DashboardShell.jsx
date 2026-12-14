@@ -120,13 +120,12 @@ export function DashboardShell({
             <button type="button" className="avatar" aria-label={t('Меню аккаунта')} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
             {menuOpen && <div className="account-menu">
               <p><b>{user.username}</b><small>{t(roleNames[user.role] || user.role)}</small></p>
-              <LanguageSwitch />
               <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />{t('Сменить пароль')}</button>
               <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
             </div>}
           </div>
           <span className="topbar-title" aria-hidden="true">AITU Lockers</span>
-          <div className="topbar-language"><LanguageSwitch /></div>
+          <LanguageSwitch />
           <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
             <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
           </button>
