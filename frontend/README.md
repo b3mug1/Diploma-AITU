@@ -15,8 +15,11 @@ the authority for authentication and permissions.
   accounts, reactivate them, and reset another user's password.
 - **Student:** view current and previous locker assignments, submit a repair
   request for an assigned locker, and track personal requests and outcomes.
-- **Technician:** view assigned repair requests, mark a repair as in progress,
-  and record the resolution when work is complete.
+- **Technician:** view assigned repair requests, filter the queue by status
+  (all, waiting, in progress, resolved) and search by locker number or text, see
+  requests grouped by locker block and floor, read the student's reopening
+  comment on returned requests, mark a repair as in progress, and record the
+  resolution when work is complete.
 - **All roles:** change their own password after entering the current password.
   Password changes end all sessions and require a new sign-in.
 - **All roles:** view personal notifications with an unread counter in the
@@ -138,7 +141,8 @@ session errors, registry editing, CSV import success and row-level failures, CSV
 export requests and failures, assignment transfer and bulk termination
 confirmation, cancellation, and conflict handling, session restoration and
 clearing, searchable student selection and map assignment, repair report loading,
-and stale dialog error reset.
+stale dialog error reset, and technician queue filters, search, grouping, and
+reopening comments.
 Tests use synthetic API responses in jsdom. GitHub Actions runs the frontend
 tests and production build alongside the backend and deployment checks
 ([`verify.yml`](../.github/workflows/verify.yml) and
@@ -163,8 +167,10 @@ For manual integration QA, sign in with each role against a running backend:
 5. As admin, open the locker map, pick a free locker, find a student by code, and
    assign the locker; then reload the page and confirm the session is restored.
 6. Sign in as student and technician; confirm Notifications is available and
-   administrative screens are absent. The backend must reject direct admin API
-   calls from these sessions with 403.
+   administrative screens are absent. As technician, filter and search the queue,
+   check the grouping by block and floor, and reopen a repair as the student to
+   confirm the reopening comment appears on the technician card. The backend must
+   reject direct admin API calls from these sessions with 403.
 7. Verify empty states on a fresh database and retry after a simulated API failure.
 
 ## Local development
