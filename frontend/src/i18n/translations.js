@@ -2,13 +2,13 @@
 export const translations = {
   // Language, sign-in, account
   'Язык интерфейса': ['Интерфейс тілі', 'Interface language'],
-  'Шкафчики кампуса': ['Кампус шкафшалары', 'Campus lockers'],
-  'в одном месте': ['бір жерде', 'in one place'],
-  'Назначения, ремонт и уведомления для студентов и сотрудников Astana IT University.': ['Astana IT University студенттері мен қызметкерлеріне арналған тағайындаулар, жөндеу және хабарландырулар.', 'Assignments, repairs and notifications for Astana IT University students and staff.'],
   'Вход в систему': ['Жүйеге кіру', 'Sign in'],
-  'Войдите под своей учётной записью студента, администратора или техника.': ['Студент, әкімші немесе техник есептік жазбаңызбен кіріңіз.', 'Use your student, administrator or technician account.'],
   'Имя пользователя': ['Пайдаланушы аты', 'Username'],
   'Пароль': ['Құпиясөз', 'Password'],
+  'Показать пароль': ['Құпиясөзді көрсету', 'Show password'],
+  'Скрыть пароль': ['Құпиясөзді жасыру', 'Hide password'],
+  'Нет аккаунта или забыли пароль? Обратитесь к администратору.': ['Аккаунтыңыз жоқ па немесе құпиясөзді ұмыттыңыз ба? Әкімшіге хабарласыңыз.', 'No account or forgot your password? Contact an administrator.'],
+  'Сервер недоступен. Проверьте подключение и попробуйте ещё раз.': ['Сервер қолжетімсіз. Байланысты тексеріп, қайталап көріңіз.', 'The server is unavailable. Check your connection and try again.'],
   'Входим…': ['Кіру…', 'Signing in…'],
   'Войти': ['Кіру', 'Sign in'],
   'Выйти': ['Шығу', 'Sign out'],

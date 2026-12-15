@@ -45,6 +45,29 @@ it('AuthGate explains which usernames are allowed instead of sending an email', 
   expect(api.request).not.toHaveBeenCalled();
 });
 
+it('AuthGate shows and hides the password without submitting the form', () => {
+  render(<AuthGate>{() => <p>private</p>}</AuthGate>);
+  const password = screen.getByLabelText('Пароль');
+  expect(password.type).toBe('password');
+  fireEvent.click(screen.getByRole('button', { name: 'Показать пароль' }));
+  expect(password.type).toBe('text');
+  fireEvent.click(screen.getByRole('button', { name: 'Скрыть пароль' }));
+  expect(password.type).toBe('password');
+  expect(api.request).not.toHaveBeenCalled();
+});
+
+it('AuthGate keeps the username after an error and explains an unreachable server', async () => {
+  api.request.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  render(<AuthGate>{() => <p>private</p>}</AuthGate>);
+  fireEvent.change(screen.getByLabelText('Имя пользователя'), { target: { value: 'student' } });
+  fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'Test-password-123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
+
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Сервер недоступен'));
+  expect(screen.getByLabelText('Имя пользователя').value).toBe('student');
+  expect(screen.getByRole('button', { name: 'Войти' }).disabled).toBe(false);
+});
+
 it('ChangePasswordDialog validates matching passwords and dispatches password-changed', async () => {
   const onClose = vi.fn();
   api.request.mockResolvedValueOnce({});

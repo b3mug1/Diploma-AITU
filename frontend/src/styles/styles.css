@@ -235,7 +235,7 @@ th:last-child:not(:first-child) { text-align: right; }
 .content-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 14px; color: var(--muted); }
 .section-gap { margin-top: 14px; scroll-margin-top: 16px; }
 .workflow-form { display: grid; gap: 16px; max-width: 760px; padding: 4px 22px 22px; }
-.workflow-form label, .modal form label, .login-card form label { display: grid; gap: 8px; font-weight: 500; font-size: .92rem; }
+.workflow-form label, .modal form label { display: grid; gap: 8px; font-weight: 500; font-size: .92rem; }
 .workflow-form select, .modal select { width: 100%; }
 .workflow-form textarea, .modal textarea { min-height: 110px; resize: vertical; border-radius: 20px; }
 .workflow-form .submit { justify-self: start; width: auto; min-width: 240px; }
@@ -304,24 +304,57 @@ th:last-child:not(:first-child) { text-align: right; }
 .import-errors { max-height: 220px; overflow: auto; padding: 8px; border: 1px solid #fecdd5; border-radius: 18px; }
 .import-errors th, .import-errors td { padding: 8px 10px; font-size: .8rem; }
 
-/* Login */
+/* Page for a role without a workspace */
 .login-page { margin: 0; max-width: none; min-height: 100vh; min-height: 100dvh; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr); }
-.login-hero { --ink: #fff; display: flex; flex-direction: column; justify-content: center; padding: 48px; overflow: hidden; border-radius: 34px; background: radial-gradient(circle at 50% 60%, #3a404c, #14161b 55%, #0a0b0e); color: #fff; }
-.login-hero h2 { font-size: clamp(2rem, 3.4vw, 3.1rem); line-height: 1.1; }
-.login-hero p { max-width: 460px; margin: 14px 0 0; color: #c3c7cf; line-height: 1.6; }
-.hero-wall { position: relative; align-self: flex-start; display: grid; grid-template-columns: repeat(4, minmax(0, 112px)); gap: 12px; margin-top: 34px; padding: 22px; }
-.hero-wall::before { content: ''; position: absolute; inset: 0; border: 3px solid #3f8bff; border-radius: 30px; --c: linear-gradient(#000 0 0); mask: var(--c) 0 0 / 54px 54px no-repeat, var(--c) 100% 0 / 54px 54px no-repeat, var(--c) 0 100% / 54px 54px no-repeat, var(--c) 100% 100% / 54px 54px no-repeat; }
-.hero-wall::after { content: ''; position: absolute; inset: 12px 0 auto; height: 70px; border-top: 2px solid #3f8bff; background: linear-gradient(#3f8bff59, transparent); pointer-events: none; animation: scan 4.5s ease-in-out infinite alternate; }
-.login-hero .door { background: linear-gradient(140deg, #4a505c, #23262d 60%, #191b20); box-shadow: inset 0 0 0 1px #ffffff26, 0 8px 18px #0008; }
-.login-hero .door-vents i { background: #ffffff2e; }
-.login-card { align-self: center; justify-self: center; width: min(430px, 100%); padding: 28px; }
-.login-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 44px; }
-.login-brand { white-space: nowrap; padding: 0; color: var(--ink); }
-.login-card h1 { font-size: 2.2rem; }
-.login-card h1 + p { color: var(--muted); line-height: 1.55; }
-.login-card form label { margin: 18px 0; }
-.login-card input { padding: 15px 20px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); }
-.login-card .submit { min-height: 54px; }
+
+/* Sign-in: dark entrance, independent of the light dashboard controls */
+body:has(.signin) { background: #05070d; }
+.signin { position: relative; isolation: isolate; display: flex; flex-direction: column; margin: 0; max-width: none; min-height: 100vh; min-height: 100dvh; padding: calc(16px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); color: #fff; }
+.signin-top { position: relative; z-index: 3; display: flex; justify-content: flex-end; }
+.signin .language-toggle { background: #0b0f1a8c; border-color: #ffffff1f; color: #fff; box-shadow: none; }
+.signin .language-toggle:hover { background: #161c2bb3; transform: none; box-shadow: none; }
+.signin .language-menu { border-color: #ffffff1f; background: #111622; box-shadow: none; }
+.signin .language-menu button { color: #e6e9f0; }
+.signin .language-menu button:hover:not(:disabled) { background: #ffffff14; }
+.signin .language-menu button[aria-current] { background: #1b6ef333; color: #fff; }
+.signin-panel { width: min(380px, 100%); margin: auto auto clamp(24px, 11vh, 120px); padding-top: 32px; }
+.signin-brand { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 2rem; font-weight: 600; line-height: 1.1; letter-spacing: -.04em; }
+.signin-symbol { flex: none; width: 48px; height: 48px; }
+.signin h1 { margin: 36px 0 20px; color: #d5dae5; font-size: 1.2rem; font-weight: 500; letter-spacing: -.015em; }
+.signin-field { margin-bottom: 16px; }
+.signin-field label { display: block; margin-bottom: 8px; color: #b4bbc9; font-size: .9rem; font-weight: 500; }
+.signin-field input { width: 100%; height: 54px; padding: 0 18px; border: 1px solid #ffffff24; border-radius: 16px; background: #10141fd9; color: #fff; font-size: 16px; caret-color: #8db8ff; transition: border-color .2s, background .2s; }
+.signin-field input:hover { border-color: #ffffff3d; }
+.signin-field input:focus { border-color: #5c9bff; background: #131927; }
+.signin-field input[aria-invalid] { border-color: #ff8fa3; }
+.signin-field input:autofill { -webkit-text-fill-color: #fff; box-shadow: inset 0 0 0 60px #131a29; }
+.signin-password { position: relative; }
+.signin-password input { padding-right: 58px; }
+.signin-password input::-ms-reveal { display: none; }
+.signin-password button { position: absolute; top: 5px; right: 6px; width: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: transparent; color: #b4bbc9; transition: color .2s, background .2s; }
+.signin-password button:hover:not(:disabled) { background: #ffffff12; color: #fff; transform: none; box-shadow: none; }
+.signin-feedback { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease-out; }
+.signin-feedback.is-open { grid-template-rows: 1fr; }
+.signin-feedback > div { min-height: 0; overflow: hidden; }
+.signin-feedback p { display: flex; gap: 10px; margin: 0; padding: 2px 0 14px; color: #ffb3c0; font-size: .92rem; line-height: 1.45; animation: fade .25s ease-out; }
+.signin-feedback .icon { margin-top: 1px; }
+.signin-submit { width: 100%; min-height: 54px; margin-top: 8px; border-radius: 16px; background: #1b6ef3; font-size: 1.02rem; font-weight: 600; transition: transform .16s, background .2s, opacity .2s; }
+.signin-submit:hover:not(:disabled) { background: #1663e0; transform: none; box-shadow: none; }
+.signin-submit:active:not(:disabled) { background: #1258ca; transform: scale(.985); }
+.signin-submit:disabled { opacity: .65; cursor: progress; }
+.signin-help { margin: 20px 0 0; color: #98a1b2; font-size: .87rem; line-height: 1.5; text-wrap: pretty; }
+
+.aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #05070d; pointer-events: none; }
+.aurora-sky { position: absolute; inset: 0 0 auto; height: 68%; mask: linear-gradient(#000 45%, #0006 72%, transparent); }
+.aurora-curtain { position: absolute; top: -6%; left: -10%; width: 120%; height: 110%; mix-blend-mode: screen; animation: aurora-drift 38s ease-in-out infinite alternate; }
+.aurora-far { opacity: .55; filter: blur(38px); }
+.aurora-main { opacity: .8; filter: blur(15px); animation-duration: 52s; animation-direction: alternate-reverse; }
+.aurora-near { opacity: .34; filter: blur(24px); animation-duration: 44s; }
+.aurora-stars { position: absolute; inset: 0 0 40%; opacity: .5; background: radial-gradient(circle at 12% 18%, #fff 0 .7px, transparent 1.4px), radial-gradient(circle at 27% 46%, #cfe0ff 0 .6px, transparent 1.3px), radial-gradient(circle at 41% 9%, #fff 0 .8px, transparent 1.5px), radial-gradient(circle at 58% 63%, #fff 0 .6px, transparent 1.3px), radial-gradient(circle at 69% 24%, #cfe0ff 0 .8px, transparent 1.5px), radial-gradient(circle at 83% 52%, #fff 0 .7px, transparent 1.4px), radial-gradient(circle at 93% 33%, #fff 0 .6px, transparent 1.3px); }
+/* Fine noise hides banding in the dark gradients. */
+.aurora-grain { position: absolute; inset: 0; opacity: .045; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@keyframes aurora-drift { from { transform: translateX(-2.5%) scaleY(.97); } to { transform: translateX(2.5%) scaleY(1.04); } }
+
 
 /* Insights */
 .insight-feedback { padding: 0 22px 22px; }
@@ -365,7 +398,6 @@ th:last-child:not(:first-child) { text-align: right; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 @keyframes wave { 20%, 60% { transform: rotate(18deg); } 40%, 80% { transform: rotate(-10deg); } }
-@keyframes scan { to { top: calc(100% - 84px); } }
 
 /* Laptops: the side panel can be collapsed to icons */
 @media (min-width: 1101px) {
@@ -479,15 +511,7 @@ th:last-child:not(:first-child) { text-align: right; }
   .modal { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0; }
 
   .login-page { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 0; }
-  .login-hero { padding: 30px 22px 56px; border-radius: 0; }
-  .login-hero h2 { font-size: 1.7rem; }
-  .login-hero p { display: none; }
-  .hero-wall { align-self: stretch; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 18px; padding: 14px; }
-  .hero-wall > div:nth-child(n + 5) { display: none; }
-  .login-card { align-self: stretch; width: 100%; margin-top: -30px; padding: 26px 22px 32px; border-radius: 30px 30px 0 0; background: var(--canvas); }
-  .login-brand { display: none; }
-  .login-top { margin-bottom: 24px; }
-  .login-card h1 { font-size: 1.9rem; }
+  .signin-panel { margin-bottom: 0; }
 }
 
 /* Touch screens: larger targets, and 16px fields so iOS does not zoom in on focus. */
