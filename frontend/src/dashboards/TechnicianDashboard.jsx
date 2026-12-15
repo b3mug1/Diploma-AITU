@@ -9,6 +9,19 @@ import { CardsSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
 
 const navigation = [{ id: 'queue', label: 'Очередь ремонта', icon: 'repairs' }];
+const queueTabs = [
+  { id: 'all', label: 'Все' },
+  { id: 'waiting', label: 'Ждут' },
+  { id: 'in_progress', label: 'В работе' },
+  { id: 'resolved', label: 'Решены' },
+];
+
+function lockerZone(locker) {
+  if (locker?.block && locker?.floor) {
+    return `${t('Корпус {block}', { block: locker.block })} · ${t('{floor} этаж', { floor: locker.floor })}`;
+  }
+  return locker?.location || t('Расположение не указано');
+}
 
 export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   const [repairs, setRepairs] = useState([]);
@@ -18,6 +31,8 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [resolving, setResolving] = useState(null);
+  const [statusTab, setStatusTab] = useState('all');
+  const [search, setSearch] = useState('');
   const skeleton = useSkeleton(loading);
   const page = useReveal(skeleton);
 
@@ -74,6 +89,30 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
     return (order[a.status] ?? 4) - (order[b.status] ?? 4) || new Date(b.created_at) - new Date(a.created_at);
   });
 
+  const query = search.trim().toLowerCase();
+  const filteredRepairs = sortedRepairs.filter((item) => {
+    if (statusTab === 'waiting' && item.status !== 'assigned') return false;
+    if (statusTab === 'in_progress' && item.status !== 'in_progress') return false;
+    if (statusTab === 'resolved' && item.status !== 'resolved') return false;
+    if (!query) return true;
+    const locker = lockers[item.locker_id];
+    const text = `${locker?.locker_number || ''} ${locker?.location || ''} ${locker?.block || ''} ${locker?.floor || ''} ${item.description || ''} ${item.resolution || ''}`.toLowerCase();
+    return text.includes(query);
+  });
+  const groups = [];
+  const groupByName = new Map();
+  filteredRepairs.forEach((item) => {
+    const name = lockerZone(lockers[item.locker_id]);
+    let group = groupByName.get(name);
+    if (!group) {
+      group = { name, items: [] };
+      groupByName.set(name, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  });
+  groups.sort((a, b) => a.name.localeCompare(b.name));
+
   const segments = [
     ['assigned', t('Ждут начала'), statusColors.maintenance],
     ['in_progress', t('В работе'), statusColors.occupied],
@@ -95,21 +134,34 @@ export function TechnicianDashboard({ user, onLogout, loggingOut }) {
       </section>
       <div className="content-toolbar"><span>{loading ? t('Загружаем…') : t('Показаны заявки, назначенные вашей учётной записи.')}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button></div>
 
+      <div className="queue-filters">
+        <div className="segmented" role="group" aria-label={t('Фильтр по статусу')}>
+          {queueTabs.map((item) => <button type="button" key={item.id} aria-pressed={statusTab === item.id} onClick={() => setStatusTab(item.id)}>{t(item.label)}</button>)}
+        </div>
+        <label className="search"><Icon name="search" size={16} /><input type="search" aria-label={t('Поиск по очереди')} placeholder={t('Номер шкафчика или текст заявки')} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        <span className="count">{t('{n} записей', { n: filteredRepairs.length })}</span>
+      </div>
+
       {skeleton && <CardsSkeleton height={280} />}
       {!skeleton && repairs.length > 0 && <div className="charts"><Donut title={t('Мои заявки по статусам')} caption={t('заявок')} segments={segments} /></div>}
 
-      <section className="card-grid">
-        {!skeleton && sortedRepairs.map((item) => <article className="workflow-card" key={item.id} data-reveal>
-          <div className="workflow-card-top"><div><span className="eyebrow">{t('ЗАЯВКА #{id}', { id: item.id })}</span><h2>{lockers[item.locker_id]?.locker_number || t('Шкафчик #{id}', { id: item.locker_id })}</h2></div><StatusBadge status={item.status} /></div>
-          <p className="workflow-description">{item.description}</p>
-          <RepairProgress status={item.status} created={formatDate(item.created_at)} updated={item.updated_at && formatDate(item.updated_at)} />
-          <dl className="detail-list"><div><dt>{t('Расположение')}</dt><dd>{lockers[item.locker_id]?.location || t('Не указано')}</dd></div><div><dt>{t('Получена')}</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>{t('Последнее изменение')}</dt><dd>{formatDate(item.updated_at)}</dd></div></dl>
-          {item.resolution && <div className="resolution-note"><strong>{t('Результат:')}</strong> {item.resolution}</div>}
-          {item.status === 'assigned' && <button className="submit" disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>{t('Начать работу')}</button>}
-          {item.status === 'in_progress' && <button className="submit" disabled={busy} onClick={() => setResolving(item)}>{t('Завершить ремонт')}</button>}
-        </article>)}
-        {!skeleton && repairs.length === 0 && <EmptyState title={t('Очередь пуста')} detail={t('Назначенные вам заявки появятся здесь.')} />}
-      </section>
+      {!skeleton && groups.map((group) => <section className="queue-group" key={group.name} data-reveal>
+        <h3 className="queue-group-title"><Icon name="lockers" size={18} />{group.name}<span className="count">{t('{n} записей', { n: group.items.length })}</span></h3>
+        <div className="card-grid">
+          {group.items.map((item) => <article className="workflow-card" key={item.id} data-reveal>
+            <div className="workflow-card-top"><div><span className="eyebrow">{t('ЗАЯВКА #{id}', { id: item.id })}</span><h2>{lockers[item.locker_id]?.locker_number || t('Шкафчик #{id}', { id: item.locker_id })}</h2></div><StatusBadge status={item.status} /></div>
+            {item.reopen_comment && <div className="reopen-note"><strong>{t('Студент вернул заявку: проблема осталась')}</strong><p>{item.reopen_comment}</p></div>}
+            <p className="workflow-description">{item.description}</p>
+            <RepairProgress status={item.status} created={formatDate(item.created_at)} updated={item.updated_at && formatDate(item.updated_at)} />
+            <dl className="detail-list"><div><dt>{t('Расположение')}</dt><dd>{lockerZone(lockers[item.locker_id])}</dd></div><div><dt>{t('Получена')}</dt><dd>{formatDate(item.created_at)}</dd></div><div><dt>{t('Последнее изменение')}</dt><dd>{formatDate(item.updated_at)}</dd></div></dl>
+            {item.resolution && <div className="resolution-note"><strong>{t('Результат:')}</strong> {item.resolution}</div>}
+            {item.status === 'assigned' && <button className="submit" disabled={busy} onClick={() => updateStatus(item, 'in_progress')}>{t('Начать работу')}</button>}
+            {item.status === 'in_progress' && <button className="submit" disabled={busy} onClick={() => setResolving(item)}>{t('Завершить ремонт')}</button>}
+          </article>)}
+        </div>
+      </section>)}
+      {!skeleton && repairs.length === 0 && <EmptyState title={t('Очередь пуста')} detail={t('Назначенные вам заявки появятся здесь.')} />}
+      {!skeleton && repairs.length > 0 && filteredRepairs.length === 0 && <EmptyState title={t('Заявок не найдено')} detail={t('Измените фильтр или поисковый запрос.')} />}
 
       {resolving && <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setResolving(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="resolution-title" className="modal">
