@@ -358,6 +358,13 @@ body:has(.signin) { background: #05070d; }
 /* Fine noise hides banding in the dark gradients. */
 .aurora-grain { position: absolute; inset: 0; opacity: .045; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
 @keyframes aurora-drift { from { transform: translateX(-2.5%) scaleY(.97); } to { transform: translateX(2.5%) scaleY(1.04); } }
+/* Phones: blending and re-blurring three full-screen layers every frame is what makes the sign-in screen stutter. */
+@media (max-width: 700px) {
+  .aurora-curtain { mix-blend-mode: normal; animation: none; }
+  .aurora-far { filter: blur(22px); }
+  .aurora-main { filter: blur(10px); }
+  .aurora-near { filter: blur(14px); }
+}
 
 
 /* Insights */
