@@ -14,7 +14,7 @@ from app.main import app
 
 
 @pytest.fixture
-def db_factory():
+def db_factory(request):
     import uuid
 
     from sqlalchemy import text
@@ -29,6 +29,9 @@ def db_factory():
             connection.execute(text(f'CREATE SCHEMA "{schema}"'))
         url = make_url(postgres_url).update_query_dict({"options": f"-csearch_path={schema}"})
         engine = create_engine(url)
+    elif getattr(request, "param", None) == "sqlite_file":
+        tmp_path = request.getfixturevalue("tmp_path")
+        engine = create_engine(f"sqlite:///{tmp_path / 'concurrency.db'}")
     else:
         engine = create_engine(
             "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool

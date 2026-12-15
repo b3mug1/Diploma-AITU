@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StudentDashboard } from './StudentDashboard';
 import { listAll, request } from '../api/api';
@@ -10,8 +10,38 @@ vi.mock('../api/api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotific
 
 const studentUser = { id: 10, username: 'student1', role: 'student' };
 
-beforeEach(() => { vi.resetAllMocks(); });
+beforeEach(() => {
+  vi.resetAllMocks();
+  // jsdom exposes HTMLDialogElement without implementing these browser methods.
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+});
 afterEach(cleanup);
+
+const repair = {
+  id: 42,
+  locker_id: 5,
+  description: 'Synthetic broken hinge',
+  status: 'open',
+  created_at: '2026-11-10T10:00:00Z',
+};
+const resolvedRepair = {
+  ...repair,
+  status: 'resolved',
+  feedback_until: new Date(Date.now() + 86400000).toISOString(),
+};
+const profile = { username: 'student1', student_code: 'SYN-001', full_name: 'Synthetic Student' };
+
+function setup(repairs = [], send = vi.fn()) {
+  listAll.mockImplementation(async (path) => path === '/repairs' ? repairs : []);
+  request.mockImplementation(async (path, options) => {
+    if (path === '/lockers/5') return { id: 5, locker_number: 'C1-105', location: 'Block C1' };
+    if (path === '/profile') return profile;
+    return send(path, options);
+  });
+  render(<StudentDashboard user={studentUser} onLogout={vi.fn()} loggingOut={false} />);
+  return userEvent.setup();
+}
 
 describe('StudentDashboard', () => {
   it('renders empty state when student has no assignments or repairs', async () => {
@@ -20,6 +50,8 @@ describe('StudentDashboard', () => {
 
     expect(await screen.findByText('Назначений пока нет')).toBeTruthy();
     expect(screen.getByText('Для отправки заявки нужен активный шкафчик.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Мои заявки' }));
+    expect(await screen.findByText('Заявок пока нет')).toBeTruthy();
   });
 
   it('shows active assignments, submits a repair request, and displays requests tab', async () => {
@@ -63,5 +95,97 @@ describe('StudentDashboard', () => {
 
     await user.click(screen.getByRole('button', { name: /Мои заявки/ }));
     expect(await screen.findByText('Сломана петля дверцы')).toBeTruthy();
+  });
+
+  it('cancels an open request only after confirmation', async () => {
+    const user = setup([repair], vi.fn().mockResolvedValue({
+      ...repair, status: 'cancelled', resolution: 'Cancelled by the student.',
+    }));
+    await user.click(screen.getByRole('button', { name: 'Мои заявки' }));
+    const cancel = await screen.findByRole('button', { name: 'Отменить заявку' });
+    await user.click(cancel);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Закрыть' }));
+    expect(request).not.toHaveBeenCalledWith('/repairs/42/cancel', expect.anything());
+    await user.click(cancel);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отменить заявку' }));
+    expect(request).toHaveBeenCalledWith('/repairs/42/cancel', { method: 'POST' });
+    expect(await screen.findByText('Отменена студентом.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Отменить заявку' })).toBeNull();
+  });
+
+  it('confirms a resolved repair and hides feedback on an expired one', async () => {
+    const expired = { ...resolvedRepair, id: 43, feedback_until: '2000-01-01T00:00:00Z' };
+    const user = setup([resolvedRepair, expired], vi.fn().mockResolvedValue({
+      ...resolvedRepair, confirmed_at: new Date().toISOString(), feedback_until: null,
+    }));
+    await user.click(screen.getByRole('button', { name: 'Мои заявки' }));
+    expect(await screen.findByText(/Ответьте до/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Исправлено' }));
+    expect(request).toHaveBeenCalledWith('/repairs/42/feedback', { method: 'POST', body: { fixed: true } });
+    expect(await screen.findByText('Вы подтвердили ремонт')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Исправлено' })).toBeNull();
+  });
+
+  it('requires a comment before reopening a repair and shows the saved comment', async () => {
+    const comment = 'The door still jams';
+    const user = setup([resolvedRepair], vi.fn().mockResolvedValue({
+      ...repair, status: 'assigned', reopen_comment: comment,
+    }));
+    await user.click(screen.getByRole('button', { name: 'Мои заявки' }));
+    await user.click(await screen.findByRole('button', { name: 'Проблема осталась' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const submit = dialog.getByRole('button', { name: 'Отправить' });
+    expect(submit.disabled).toBe(true);
+    const textarea = dialog.getByRole('textbox', { name: 'Что осталось неисправным?' });
+    await user.type(textarea, '   ab ');
+    expect(submit.disabled).toBe(true);
+    await user.clear(textarea);
+    await user.type(textarea, comment);
+    await user.click(submit);
+    expect(request).toHaveBeenCalledWith('/repairs/42/feedback', {
+      method: 'POST', body: { fixed: false, comment },
+    });
+    expect(await screen.findByText(comment)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Проблема осталась' })).toBeNull();
+  });
+
+  it('loads the read-only profile, sends a correction and explains a 429 response', async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(Object.assign(new Error('Too Many Requests'), { status: 429 }));
+    const user = setup([], send);
+    await user.click(screen.getByRole('button', { name: 'Профиль' }));
+    expect(await screen.findByText(profile.full_name)).toBeTruthy();
+    expect(screen.getByText(profile.student_code)).toBeTruthy();
+    expect(screen.getByText(profile.username)).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    async function correct(message) {
+      await user.click(screen.getByRole('button', { name: 'Запросить исправление данных' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await user.type(dialog.getByRole('textbox', { name: 'Что нужно исправить?' }), message);
+      await user.click(dialog.getByRole('button', { name: 'Отправить' }));
+      return dialog;
+    }
+    await correct('Please  correct my name');
+    expect(send).toHaveBeenCalledWith('/profile/correction', {
+      method: 'POST', body: { message: 'Please correct my name' },
+    });
+    expect(await screen.findByText('Запрос отправлен администраторам.')).toBeTruthy();
+    const dialog = await correct('Please correct it again');
+    expect((await dialog.findByRole('alert')).textContent).toMatch(/через 10 минут/);
+    expect(dialog.getByRole('textbox').value).toBe('Please correct it again');
+  });
+
+  it('shows a profile loading error with a retry, and the static guide independently', async () => {
+    const user = setup();
+    request.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(profile);
+    await user.click(screen.getByRole('button', { name: 'Профиль' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Offline');
+    await user.click(screen.getByRole('button', { name: 'Обновить' }));
+    expect(await screen.findByText(profile.full_name)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Памятка' }));
+    expect(screen.getByRole('heading', { name: 'Потеряли ключ?' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Забыли PIN?' })).toBeTruthy();
   });
 });

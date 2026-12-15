@@ -6,8 +6,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.common import _commit_or_conflict, _flush_or_conflict
-from app.api.schemas import RepairAssign, RepairCreate, RepairRead, RepairTransition
+from app.api.common import _commit_or_conflict, _flush_or_conflict, _lock_for_update
+from app.api.schemas import (
+    RepairAssign,
+    RepairCreate,
+    RepairFeedback,
+    RepairRead,
+    RepairTransition,
+)
 from app.core.security import admin_user, current_user
 from app.db.database import get_db
 from app.db.models import (
@@ -31,19 +37,54 @@ def _repair_snapshot(repair: RepairRequest) -> dict[str, str | int | None]:
         "status": repair.status.value,
         "technician_id": repair.technician_id,
         "closed_at": repair.closed_at.isoformat() if repair.closed_at else None,
+        "confirmed_at": repair.confirmed_at.isoformat() if repair.confirmed_at else None,
     }
 
 
 def lock_locker(db, locker_id):
-    locker = db.scalar(
-        select(Locker)
-        .where(Locker.id == locker_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    locker = _lock_for_update(db, Locker, locker_id)
     if not locker:
         raise HTTPException(404, "Locker not found.")
     return locker
+
+
+def _release_locker(db, locker):
+    """Return a locker held for repair to the state its assignments imply."""
+    if locker.status == LockerStatus.MAINTENANCE:
+        active_assignments = (
+            db.scalar(
+                select(func.count(Assignment.id)).where(
+                    Assignment.locker_id == locker.id, Assignment.ended_at.is_(None)
+                )
+            )
+            or 0
+        )
+        locker.status = (
+            LockerStatus.OCCUPIED
+            if active_assignments >= locker_capacity(locker.locker_type)
+            else LockerStatus.AVAILABLE
+        )
+
+
+def _require_own_locker(db, user, locker):
+    own_assignment = db.scalar(
+        select(Assignment.id).where(
+            Assignment.student_id == user.student_id,
+            Assignment.locker_id == locker.id,
+            Assignment.ended_at.is_(None),
+        )
+    )
+    if not own_assignment:
+        raise HTTPException(403, "You may only report faults for your currently assigned locker.")
+
+
+def _require_no_active_repair(db, locker):
+    if db.scalar(
+        select(RepairRequest.id).where(
+            RepairRequest.locker_id == locker.id, RepairRequest.status.in_(ACTIVE_REPAIRS)
+        )
+    ):
+        raise HTTPException(409, "Locker already has an active repair request.")
 
 
 def visible_repairs(user):
@@ -70,23 +111,8 @@ def create_repair(
         raise HTTPException(403, "Only students and administrators may report faults.")
     locker = lock_locker(db, payload.locker_id)
     if user.role == Role.STUDENT:
-        own_assignment = db.scalar(
-            select(Assignment.id).where(
-                Assignment.student_id == user.student_id,
-                Assignment.locker_id == locker.id,
-                Assignment.ended_at.is_(None),
-            )
-        )
-        if not own_assignment:
-            raise HTTPException(
-                403, "You may only report faults for your currently assigned locker."
-            )
-    if db.scalar(
-        select(RepairRequest.id).where(
-            RepairRequest.locker_id == locker.id, RepairRequest.status.in_(ACTIVE_REPAIRS)
-        )
-    ):
-        raise HTTPException(409, "Locker already has an active repair request.")
+        _require_own_locker(db, user, locker)
+    _require_no_active_repair(db, locker)
     repair = RepairRequest(
         locker_id=locker.id, reporter_id=user.id, description=payload.description
     )
@@ -192,20 +218,7 @@ def transition_repair(
             raise HTTPException(422, "A repair outcome or cancellation reason is required.")
         repair.resolution = payload.resolution.strip()
         repair.closed_at = datetime.now(timezone.utc)
-        if locker.status == LockerStatus.MAINTENANCE:
-            active_assignments = (
-                db.scalar(
-                    select(func.count(Assignment.id)).where(
-                        Assignment.locker_id == locker.id, Assignment.ended_at.is_(None)
-                    )
-                )
-                or 0
-            )
-            locker.status = (
-                LockerStatus.OCCUPIED
-                if active_assignments >= locker_capacity(locker.locker_type)
-                else LockerStatus.AVAILABLE
-            )
+        _release_locker(db, locker)
     repair.status = payload.status
     record_event(
         db,
@@ -224,5 +237,105 @@ def transition_repair(
             f"Repair request #{repair.id} is now {payload.status.value}.",
         )
     db.commit()
+    db.refresh(repair)
+    return repair
+
+
+def _own_repair_for_update(db, repair_id, user):
+    if user.role != Role.STUDENT:
+        raise HTTPException(403, "Student access required.")
+    repair = get_repair(db, repair_id, user)
+    locker = lock_locker(db, repair.locker_id)
+    db.refresh(repair)
+    return repair, locker
+
+
+@router.post("/{repair_id}/cancel", response_model=RepairRead)
+def cancel_own_repair(
+    repair_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
+    """Let the reporter withdraw a request until a technician gets it."""
+    repair, locker = _own_repair_for_update(db, repair_id, user)
+    if repair.status != RepairStatus.OPEN:
+        raise HTTPException(409, "Only a request without a technician can be cancelled.")
+    before = _repair_snapshot(repair)
+    repair.status = RepairStatus.CANCELLED
+    repair.resolution = "Cancelled by the student."
+    repair.closed_at = datetime.now(timezone.utc)
+    _release_locker(db, locker)
+    record_event(
+        db,
+        user,
+        "repair.cancelled_by_student",
+        "repair",
+        repair.id,
+        before=before,
+        after=_repair_snapshot(repair),
+    )
+    notify_admins(
+        db,
+        "Repair request cancelled",
+        f"Repair request #{repair.id} was cancelled by the student.",
+        user.id,
+    )
+    db.commit()
+    db.refresh(repair)
+    return repair
+
+
+@router.post("/{repair_id}/feedback", response_model=RepairRead)
+def give_repair_feedback(
+    repair_id: int,
+    payload: RepairFeedback,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Accept a finished repair, or return it to work while the feedback period lasts."""
+    repair, locker = _own_repair_for_update(db, repair_id, user)
+    now = datetime.now(timezone.utc)
+    deadline = repair.feedback_until
+    if deadline is None or deadline <= now:
+        raise HTTPException(409, "This repair is not waiting for your answer.")
+    before = _repair_snapshot(repair)
+    if payload.fixed:
+        repair.confirmed_at = now
+        action = "repair.confirmed"
+    else:
+        _require_own_locker(db, user, locker)
+        _require_no_active_repair(db, locker)
+        technician = db.get(User, repair.technician_id) if repair.technician_id else None
+        if technician and technician.is_active and technician.role == Role.TECHNICIAN:
+            repair.status = RepairStatus.ASSIGNED
+            notify_user(
+                db,
+                technician.id,
+                "Repair request reopened",
+                f"Repair request #{repair.id} was reopened: the problem remains.",
+            )
+        else:
+            repair.status = RepairStatus.OPEN
+            repair.technician_id = None
+        repair.reopen_comment = payload.comment
+        repair.resolution = None
+        repair.closed_at = None
+        if locker.status != LockerStatus.OUT_OF_SERVICE:
+            locker.status = LockerStatus.MAINTENANCE
+        notify_admins(
+            db,
+            "Repair request reopened",
+            f"Repair request #{repair.id} was reopened: the problem remains.",
+            user.id,
+        )
+        action = "repair.reopened"
+    record_event(
+        db,
+        user,
+        action,
+        "repair",
+        repair.id,
+        before=before,
+        after=_repair_snapshot(repair),
+    )
+    _commit_or_conflict(db, "An active repair request already exists.")
     db.refresh(repair)
     return repair

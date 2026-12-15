@@ -1,6 +1,6 @@
 """Initial persistence models for the registry and assignment workflow."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 from sqlalchemy import (
@@ -156,6 +156,9 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+REPAIR_FEEDBACK_PERIOD = timedelta(days=7)
+
+
 class RepairRequest(Base):
     __tablename__ = "repair_requests"
     __table_args__ = (
@@ -181,6 +184,19 @@ class RepairRequest(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopen_comment: Mapped[str | None] = mapped_column(String(1000))
+
+    @property
+    def feedback_until(self) -> datetime | None:
+        """When the reporter's time to accept or reject the repair ends; None if no answer is due."""
+        if self.status != RepairStatus.RESOLVED or self.confirmed_at or not self.closed_at:
+            return None
+        closed_at = self.closed_at
+        if closed_at.tzinfo is None:  # SQLite returns naive UTC values.
+            closed_at = closed_at.replace(tzinfo=timezone.utc)
+        deadline = closed_at + REPAIR_FEEDBACK_PERIOD
+        return deadline if deadline > datetime.now(timezone.utc) else None
 
 
 class AuditEvent(Base):

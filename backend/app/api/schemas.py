@@ -181,6 +181,35 @@ class RepairRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
+    confirmed_at: datetime | None
+    reopen_comment: str | None
+    feedback_until: datetime | None
+
+
+class RepairFeedback(RegistryInput):
+    fixed: bool
+    comment: str | None = Field(default=None, min_length=5, max_length=1000)
+
+    @model_validator(mode="after")
+    def explain_remaining_problem(self):
+        if not self.fixed and self.comment is None:
+            raise ValueError("Describe what is still wrong.")
+        return self
+
+
+class ProfileRead(BaseModel):
+    username: str
+    student_code: str
+    full_name: str
+
+
+class CorrectionRequest(RegistryInput):
+    message: str = Field(min_length=5, max_length=300)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def single_line(cls, value):
+        return " ".join(value.split()) if isinstance(value, str) else value
 
 
 class NotificationRead(BaseModel):

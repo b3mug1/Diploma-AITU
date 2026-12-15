@@ -76,7 +76,8 @@ export function DashboardShell({
   const app = useTableLabels();
   const sections = [...navigation, ...extraNavigation];
   const current = insightTab || activeTab;
-  const hiddenIsCurrent = sections.length > PRIMARY_SECTIONS + 1 && sections.findIndex(item => item.id === current) >= PRIMARY_SECTIONS;
+  const hasMore = sections.length > PRIMARY_SECTIONS;
+  const hiddenIsCurrent = hasMore && sections.findIndex(item => item.id === current) >= PRIMARY_SECTIONS;
   function toggleCollapsed() {
     const next = !collapsed;
     setCollapsed(next);
@@ -95,7 +96,7 @@ export function DashboardShell({
           {sections.map((item, index) => (
             <button
               key={item.id}
-              className={`${current === item.id ? 'selected' : ''} ${sections.length > PRIMARY_SECTIONS + 1 && index >= PRIMARY_SECTIONS ? 'nav-extra' : ''}`}
+              className={`${current === item.id ? 'selected' : ''} ${hasMore && index >= PRIMARY_SECTIONS ? 'nav-extra' : ''}`}
               onClick={() => open(item.id)}
               title={collapsed ? t(item.label) : undefined}
               aria-current={current === item.id ? 'page' : undefined}
@@ -105,7 +106,7 @@ export function DashboardShell({
               {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={t('{n} непрочитанных уведомлений', { n: unread })}>{unread}</span>}
             </button>
           ))}
-          {sections.length > PRIMARY_SECTIONS + 1 && <button type="button" className={`nav-more ${hiddenIsCurrent ? 'selected' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen(value => !value)}>
+          {hasMore && <button type="button" className={`nav-more ${hiddenIsCurrent ? 'selected' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen(value => !value)}>
             <span className="nav-icon"><Icon name={moreOpen ? 'close' : 'more'} size={20} /></span><span className="nav-label">{t('Ещё')}</span>
           </button>}
         </nav>

@@ -71,6 +71,10 @@ All routes use `/api/v1` by default (`API_PREFIX` locally).
 | GET | `/repairs`, `/repairs/{id}` | Administrator: all; student: own reports; technician: assigned reports |
 | POST | `/repairs/{id}/assign` | Administrator assigns/reassigns an open or assigned ticket to active technician |
 | PATCH | `/repairs/{id}/status` | Assigned technician or administrator, subject to transitions below |
+| POST | `/repairs/{id}/cancel` | Student cancels their own open request before it is assigned |
+| POST | `/repairs/{id}/feedback` | Student confirms their own resolved repair with `{"fixed":true}` or reopens it with `{"fixed":false,"comment":"..."}` within seven days |
+| GET | `/profile` | Student reads their username, student code, and full name |
+| POST | `/profile/correction` | Student sends a 5–300 character `message` to administrators. Returns 204 on success or 429 for a repeat within ten minutes |
 | GET | `/notifications` | Current user's notifications; supports `?unread_only=true` and pagination |
 | POST | `/notifications/{id}/read` | Mark an owned notification as read |
 | GET | `/admin/audit-events` | Administrator-only action history; optional `action` and `actor_id` filters |
@@ -276,15 +280,20 @@ These implementation rules require process-owner approval before real use.
    `in_progress → resolved`. An outcome is mandatory.
 5. Administrator may cancel any nonterminal request using
    `{"status":"cancelled","resolution":"Reason for cancellation"}`.
-   Resolved/cancelled tickets are terminal; a new fault requires a new request.
+   The student who reported the fault may cancel their own request while it is `open`.
+6. Within seven days of resolution, the student who reported the fault can confirm
+   the result or report that the problem remains with a 5–1000 character comment.
+   Reopening requires a current assignment to that locker and no other active
+   request for it. The ticket returns to the same active technician, or to `open`
+   if that technician is unavailable. A ticket stays resolved without feedback.
 
 Creating a repair holds an available locker in `maintenance`; an occupied locker
 keeps its assignment. Ending that assignment while repair is open sets
 `maintenance`, so the locker cannot be reissued. Closing a ticket releases a
 maintenance locker according to its active assignment; `out_of_service` remains
 an explicit administrator decision. Opening a repair prevents new assignments
-even while a locker is occupied. Students cannot update ticket status or inspect
-other people's reports. Unauthorized ticket reads return 404.
+even while a locker is occupied. Student cancellation and feedback apply only
+to requests they reported. Unauthorized ticket reads return 404.
 
 PostgreSQL mutations lock the same locker row before checking/changing state;
 partial unique indexes also prevent duplicate active assignments and repairs.
@@ -297,8 +306,10 @@ Startup does not create or change tables. `alembic upgrade head` is mandatory.
 `0001` represents the original registry schema; `0002` adds users, sessions, repairs;
 `0003` adds notifications and audit events. `0004` adds nullable before/after
 snapshots to existing audit events; `0005` adds locker campus/type fields and
-supports up to two active student assignments for shared locker types. Migrations
-preserve existing registry records and assignment history. Existing lockers keep
+supports up to two active student assignments for shared locker types. `0006`
+adds nullable repair confirmation timestamps and reopening comments while
+preserving existing repair requests. Downgrading to `0005` removes those two
+fields. Migrations preserve existing registry records and assignment history. Existing lockers keep
 null campus/type fields and retain one-student capacity until classified. Run
 `alembic upgrade head` before starting this version. Downgrading to `0003` removes
 the snapshots and campus/type fields and restores the one-active-assignment limit.
@@ -352,9 +363,9 @@ Compose binds the UI to loopback, keeps PostgreSQL/API on the internal network,
 and rate-limits login attempts at Nginx. For a shared deployment configure TLS,
 trusted proxy settings, backups and restore procedures, monitoring and a reviewed
 permissions policy. The baseline has no password recovery, MFA, institutional SSO,
-tamper-resistant audit storage, or automated allocation. Student and
-technician workflows currently use the API; the web UI is the administrator
-registry with login/logout. Business validation and approval remain external work.
+tamper-resistant audit storage, or automated allocation. The web UI includes
+administrator, student, and technician dashboards. Business validation and
+approval remain external work.
 
 ### PostgreSQL backup and isolated restore
 

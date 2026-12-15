@@ -60,6 +60,15 @@ def test_upgrade_downgrade_and_legacy_data(tmp_path, legacy):
     assert {"before", "after"}.issubset(
         {column["name"] for column in inspect(engine).get_columns("audit_events")}
     )
+    feedback_columns = {"confirmed_at", "reopen_comment"}
+    assert feedback_columns <= {
+        column["name"] for column in inspect(engine).get_columns("repair_requests")
+    }
+    migrate(url, "downgrade", "0005")
+    assert feedback_columns.isdisjoint(
+        column["name"] for column in inspect(engine).get_columns("repair_requests")
+    )
+    migrate(url, "upgrade", "0006")
     migrate(url, "downgrade", "0003")
     assert "audit_events" in inspect(engine).get_table_names()
     assert "before" not in {

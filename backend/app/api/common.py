@@ -1,11 +1,19 @@
 """Database helpers shared by the API routers."""
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import RepairRequest, RepairStatus
+
+
+def _lock_for_update(db: Session, model, record_id: int):
+    statement = select(model).where(model.id == record_id)
+    if db.get_bind().dialect.name == "sqlite":
+        # SQLite ignores FOR UPDATE. Acquire its write lock before reading state.
+        db.execute(update(model.__table__).where(model.id == record_id).values(id=model.id))
+    return db.scalar(statement.with_for_update().execution_options(populate_existing=True))
 
 
 def _commit_or_conflict(db: Session, detail: str) -> None:

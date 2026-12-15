@@ -9,6 +9,7 @@ from app.api.exports import router as exports_router
 from app.api.health import router as health_router
 from app.api.insights import router as insights_router
 from app.api.lockers import router as locker_router
+from app.api.profile import router as profile_router
 from app.api.registry_imports import router as import_router
 from app.api.repairs import router as repair_router
 from app.api.students import router as student_router
@@ -37,6 +38,7 @@ app.include_router(student_router, prefix=API_PREFIX)
 app.include_router(locker_router, prefix=API_PREFIX)
 app.include_router(assignment_router, prefix=API_PREFIX)
 app.include_router(auth_router, prefix=API_PREFIX)
+app.include_router(profile_router, prefix=API_PREFIX)
 app.include_router(repair_router, prefix=API_PREFIX)
 app.include_router(insights_router, prefix=API_PREFIX)
 app.include_router(import_router, prefix=API_PREFIX)

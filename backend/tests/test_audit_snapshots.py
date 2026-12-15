@@ -70,8 +70,18 @@ def test_repair_transition_snapshots(client, admin, records):
     assert assigned.status_code == 200
     (entry,) = audit_entries(client, admin, "repair.assigned")
     assert entry["entity_id"] == assigned.json()["id"]
-    assert entry["before"] == {"status": "open", "technician_id": None, "closed_at": None}
-    assigned_snapshot = {"status": "assigned", "technician_id": technician_id, "closed_at": None}
+    assert entry["before"] == {
+        "status": "open",
+        "technician_id": None,
+        "closed_at": None,
+        "confirmed_at": None,
+    }
+    assigned_snapshot = {
+        "status": "assigned",
+        "technician_id": technician_id,
+        "closed_at": None,
+        "confirmed_at": None,
+    }
     assert entry["after"] == assigned_snapshot
 
     cancelled = client.patch(
@@ -90,6 +100,7 @@ def test_repair_transition_snapshots(client, admin, records):
         "status": "cancelled",
         "technician_id": technician_id,
         "closed_at": closed_at.astimezone(UTC).isoformat(),
+        "confirmed_at": None,
     }
 
 
