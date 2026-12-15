@@ -85,3 +85,44 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v
+
+  # Off until deploy/setup-autodeploy.ps1 sets the AUTO_DEPLOY repository variable.
+  deploy:
+    needs: [frontend, backend, compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$keys/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$keys/known_hosts"
+          umask 022
+          release=$(mktemp -d)
+          git archive HEAD backend frontend docker-compose.prod.yml | tar -x -C "$release"
+          cp -r frontend/dist "$release/frontend/dist"
+          tar -czf - -C "$release" backend frontend docker-compose.prod.yml |
+            ssh -i "$keys/key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$keys/known_hosts" -o ServerAliveInterval=30 "$DEPLOY_TARGET"
