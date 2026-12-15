@@ -75,6 +75,7 @@ nav button:hover:not(:disabled) { background: var(--soft); box-shadow: none; tra
 nav button.selected { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 nav button.selected .nav-icon { background: linear-gradient(180deg, #2f7df6, #1663e0); color: #fff; box-shadow: 0 8px 18px #1b6ef34d; }
 .nav-more { display: none; }
+.nav-sheet { display: contents; }
 .nav-badge { margin-left: auto; min-width: 22px; padding: 2px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: .75rem; text-align: center; }
 
 .sidebar-toggle { flex: none; justify-content: flex-start; gap: 12px; margin-top: auto; padding: 5px 14px 5px 5px; background: transparent; color: var(--muted); }
@@ -492,11 +493,17 @@ body:has(.signin) { background: #05070d; }
   nav button:hover:not(:disabled) { background: transparent; }
   .nav-more:not(.selected) .nav-icon { background: var(--soft); }
   .nav-more[aria-expanded='true'] .nav-icon { background: var(--ink); color: #fff; }
-  nav:not(.is-open) .nav-extra { display: none; }
-  nav .nav-extra { order: -1; }
+  /* The sections that do not fit open as a vertical list above the bar. */
+  nav:not(.is-open) .nav-sheet { display: none; }
+  .nav-sheet { position: absolute; right: 0; bottom: calc(100% + 10px); display: grid; gap: 2px; width: min(270px, 100%); padding: 8px; border-radius: 28px; background: var(--surface); box-shadow: 0 18px 48px #0d0e1233; animation: rise .22s ease; }
+  .nav-sheet button, .nav-sheet button.selected { flex-direction: row; justify-content: flex-start; gap: 14px; min-height: 54px; padding: 5px 16px 5px 6px; border-radius: 22px; font-size: .95rem; text-align: left; }
+  .nav-sheet button.selected { background: var(--accent-soft); }
+  .nav-sheet button .nav-icon { width: 42px; height: 42px; background: var(--soft); }
+  .nav-sheet button.selected .nav-icon { background: linear-gradient(180deg, #2f7df6, #1663e0); color: #fff; }
+  .nav-sheet .nav-label { max-width: none; white-space: normal; }
+  .nav-sheet .nav-badge { position: static; margin-left: auto; border: 0; }
   nav:has(.nav-more) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  nav.is-open button:first-child { grid-column-start: 1; }
-  .nav-badge { right: calc(50% - 26px); }
+  nav > .nav-badge, nav > button > .nav-badge { right: calc(50% - 26px); }
 
   .stats { gap: 10px; margin-bottom: 10px; }
   .stats article { padding: 14px 16px; border-radius: 22px; }

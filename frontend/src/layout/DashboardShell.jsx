@@ -93,10 +93,10 @@ export function DashboardShell({
       <aside className="sidebar" ref={bar}>
         <a className="brand" href="/" aria-label="Lockera"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>Lockera</span></a>
         <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>
-          {sections.map((item, index) => (
+          {sections.slice(0, hasMore ? PRIMARY_SECTIONS : undefined).map((item) => (
             <button
               key={item.id}
-              className={`${current === item.id ? 'selected' : ''} ${hasMore && index >= PRIMARY_SECTIONS ? 'nav-extra' : ''}`}
+              className={current === item.id ? 'selected' : undefined}
               onClick={() => open(item.id)}
               title={collapsed ? t(item.label) : undefined}
               aria-current={current === item.id ? 'page' : undefined}
@@ -106,6 +106,21 @@ export function DashboardShell({
               {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={t('{n} непрочитанных уведомлений', { n: unread })}>{unread}</span>}
             </button>
           ))}
+          {hasMore && <div className="nav-sheet">
+            {sections.slice(PRIMARY_SECTIONS).map((item) => (
+              <button
+                key={item.id}
+                className={current === item.id ? 'selected' : undefined}
+                onClick={() => open(item.id)}
+                title={collapsed ? t(item.label) : undefined}
+                aria-current={current === item.id ? 'page' : undefined}
+              >
+                <span className="nav-icon"><Icon name={item.icon} size={20} /></span>
+                <span className="nav-label">{t(item.label)}</span>
+                {item.id === 'notifications' && unread > 0 && <span className="nav-badge" aria-label={t('{n} непрочитанных уведомлений', { n: unread })}>{unread}</span>}
+              </button>
+            ))}
+          </div>}
           {hasMore && <button type="button" className={`nav-more ${hiddenIsCurrent ? 'selected' : ''}`} aria-expanded={moreOpen} onClick={() => setMoreOpen(value => !value)}>
             <span className="nav-icon"><Icon name={moreOpen ? 'close' : 'more'} size={20} /></span><span className="nav-label">{t('Ещё')}</span>
           </button>}
