@@ -79,6 +79,9 @@ describe('StudentDashboard', () => {
     render(<StudentDashboard user={studentUser} onLogout={vi.fn()} loggingOut={false} />);
 
     expect(await screen.findByText('C1-105')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Описание проблемы' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Заполнить заявку' }));
+    expect(screen.getByRole('combobox', { name: 'Шкафчик' }).value).toBe('5');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Шкафчик' }), '5');
     await user.type(screen.getByRole('textbox', { name: 'Описание проблемы' }), 'Сломана петля дверцы');
     await user.click(screen.getByRole('button', { name: 'Отправить заявку' }));
@@ -90,11 +93,30 @@ describe('StudentDashboard', () => {
       }),
     );
     expect(await screen.findByText('Заявка отправлена.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Описание проблемы' })).toBeNull();
     expect(screen.getByText('По всем активным шкафчикам уже есть открытые заявки.')).toBeTruthy();
     expect(request.mock.calls.filter(([path]) => path === '/lockers/5')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: /Мои заявки/ }));
     expect(await screen.findByText('Сломана петля дверцы')).toBeTruthy();
+  });
+
+  it('keeps the repair dialog open and shows the server error inside it', async () => {
+    const user = userEvent.setup();
+    const assignment = { id: 1, locker_id: 5, started_at: '2026-11-01T10:00:00Z', ended_at: null };
+    listAll.mockResolvedValueOnce([assignment]).mockResolvedValueOnce([]);
+    request
+      .mockResolvedValueOnce({ id: 5, locker_number: 'C1-105', location: 'Block C1, Floor 1', status: 'occupied' })
+      .mockRejectedValueOnce(new Error('Locker already has an active repair request.'));
+
+    render(<StudentDashboard user={studentUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('C1-105');
+    await user.click(screen.getByRole('button', { name: 'Заполнить заявку' }));
+    await user.type(screen.getByRole('textbox', { name: 'Описание проблемы' }), 'Сломана петля дверцы');
+    await user.click(screen.getByRole('button', { name: 'Отправить заявку' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('По этому шкафчику уже есть активная заявка.');
+    expect(screen.getByRole('textbox', { name: 'Описание проблемы' }).value).toBe('Сломана петля дверцы');
   });
 
   it('cancels an open request only after confirmation', async () => {

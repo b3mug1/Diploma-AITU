@@ -473,7 +473,10 @@ body:has(.signin) { background: #05070d; }
   nav button, nav button.selected { min-height: 62px; padding: 2px 0; font-size: .68rem; }
   nav button .nav-icon { width: 44px; height: 44px; background: transparent; }
   .nav-more { display: inline-flex; }
-  .nav-more .nav-icon { background: var(--ink) !important; color: #fff; }
+  /* A touch leaves the hover state stuck, which showed as a grey block behind the pressed item. */
+  nav button:hover:not(:disabled) { background: transparent; }
+  .nav-more:not(.selected) .nav-icon { background: var(--soft); }
+  .nav-more[aria-expanded='true'] .nav-icon { background: var(--ink); color: #fff; }
   nav:not(.is-open) .nav-extra { display: none; }
   nav .nav-extra { order: -1; }
   nav:has(.nav-more) { grid-template-columns: repeat(5, minmax(0, 1fr)); }

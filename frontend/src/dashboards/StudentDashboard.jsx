@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { listAll, request } from '../api/api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 import { LockerDoor, lockerTypeName, RepairProgress } from '../ui/locker';
-import { motionEnabled, useReveal, useSkeleton } from '../ui/motion';
+import { useReveal, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
@@ -120,23 +120,21 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
     }
   }
 
-  async function submitRepair(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
+  async function submitRepair(values) {
     setBusy(true);
     setError('');
+    setDialogError('');
     setNotice('');
     try {
       await request('/repairs', {
         method: 'POST',
         body: { locker_id: Number(values.locker_id), description: values.description.trim() },
       });
-      form.reset();
+      setDialog(null);
       const refreshed = await load(lockers);
       setNotice(refreshed ? t('Заявка отправлена.') : t('Заявка отправлена, но список не обновился. Нажмите «Обновить».'));
     } catch (e) {
-      setError(e.message);
+      setDialogError(e.message);
     } finally {
       setBusy(false);
     }
@@ -157,7 +155,6 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
   ];
   const workflowTab = tab === 'home' || tab === 'requests';
   const page = useReveal(`${tab}-${skeleton}`);
-  const report = useRef(null);
 
   return (
     <DashboardShell
@@ -199,8 +196,8 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
           })}
           {reportableAssignments.length > 0 && <article className="banner" data-reveal>
             <div><p>{t('Что-то сломалось?')}</p><h2>{t('Сообщите о неисправности')}</h2><span>{t('Техник увидит заявку, а вы — ход ремонта.')}</span>
-              <button type="button" onClick={() => report.current?.scrollIntoView({ behavior: motionEnabled() ? 'smooth' : 'auto' })}>{t('Заполнить заявку')}</button></div>
-            <div className="banner-art" aria-hidden="true"><LockerDoor number="2" status="available" type="medium_shared_pin" /><LockerDoor number="3" status="maintenance" type="medium_shared_pin" open /></div>
+              <button type="button" onClick={() => { setDialogError(''); setDialog({ type: 'report' }); }}>{t('Заполнить заявку')}</button></div>
+            <div className="banner-art" aria-hidden="true"><LockerDoor number="2" status="available" type="medium_shared_pin" /><LockerDoor number="3" status="maintenance" type="medium_shared_pin" /></div>
           </article>}
         </div>}
         {assignments.length === 0 && <section className="registry" data-reveal><EmptyState title={t('Назначений пока нет')} detail={t('Администратор назначит шкафчик, когда запись будет готова.')} /></section>}
@@ -210,14 +207,10 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
             {pastAssignments.map((item) => <tr key={item.id}><td><b>{lockers[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{lockers[item.locker_id]?.location || t('Не указано')}</td><td>{formatDate(item.started_at)}</td><td>{formatDate(item.ended_at)}</td></tr>)}
           </tbody></table></div>
         </section>}
-        <section className="registry section-gap" ref={report} data-reveal>
+        {reportableAssignments.length === 0 && <section className="registry section-gap" data-reveal>
           <div className="registry-head"><div><h2>{t('Сообщить о неисправности')}</h2><p>{t('Заявку можно отправить для активного назначенного шкафчика.')}</p></div></div>
-          {reportableAssignments.length ? <form className="workflow-form" onSubmit={submitRepair}>
-            <label>{t('Шкафчик')}<select name="locker_id" required defaultValue=""><option value="" disabled>{t('Выберите шкафчик')}</option>{reportableAssignments.map((assignment) => <option key={assignment.id} value={assignment.locker_id}>{lockers[assignment.locker_id]?.locker_number || `#${assignment.locker_id}`} · {lockers[assignment.locker_id]?.location || t('Расположение не указано')}</option>)}</select></label>
-            <label>{t('Описание проблемы')}<textarea name="description" required minLength={5} maxLength={2000} rows={4} placeholder={t('Опишите, что случилось со шкафчиком')} /></label>
-            <button className="submit" disabled={busy}>{busy ? t('Отправляем…') : t('Отправить заявку')}</button>
-          </form> : <div className="empty-inline">{activeAssignments.length ? t('По всем активным шкафчикам уже есть открытые заявки.') : t('Для отправки заявки нужен активный шкафчик.')}</div>}
-        </section>
+          <div className="empty-inline">{activeAssignments.length ? t('По всем активным шкафчикам уже есть открытые заявки.') : t('Для отправки заявки нужен активный шкафчик.')}</div>
+        </section>}
       </>}
 
       {!skeleton && !loading && tab === 'requests' && <section className="card-grid">
@@ -271,7 +264,11 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
         </article>
       </section>}
       </div>
-      {dialog && <StudentActionDialog
+      {dialog?.type === 'report' && <ReportRepairDialog
+        assignments={reportableAssignments} lockers={lockers} busy={busy} error={dialogError}
+        onClose={() => setDialog(null)} onSubmit={submitRepair}
+      />}
+      {dialog && dialog.type !== 'report' && <StudentActionDialog
         type={dialog.type} busy={busy} error={dialogError}
         onClose={() => setDialog(null)}
         onSubmit={(value) => submitStudentAction(dialog.type, dialog.id, value)}
@@ -319,6 +316,42 @@ function StudentActionDialog({ type, busy, error, onClose, onSubmit }) {
           <button className="submit" disabled={busy || (!cancel && [...normalized].length < 5)}>
             {busy ? t('Отправляем…') : cancel ? t('Отменить заявку') : t('Отправить')}
           </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function ReportRepairDialog({ assignments, lockers, busy, error, onClose, onSubmit }) {
+  const modal = useRef(null);
+
+  useEffect(() => {
+    const node = modal.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
+  return (
+    <dialog className="modal student-dialog" ref={modal} aria-labelledby="report-repair-title"
+      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+      <div className="modal-head"><h2 id="report-repair-title">{t('Сообщить о неисправности')}</h2></div>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) onSubmit(Object.fromEntries(new FormData(event.currentTarget)));
+      }}>
+        <label>{t('Шкафчик')}
+          <select name="locker_id" required disabled={busy} defaultValue={assignments.length === 1 ? String(assignments[0].locker_id) : ''}>
+            <option value="" disabled>{t('Выберите шкафчик')}</option>
+            {assignments.map((assignment) => <option key={assignment.id} value={assignment.locker_id}>{lockers[assignment.locker_id]?.locker_number || `#${assignment.locker_id}`} · {lockers[assignment.locker_id]?.location || t('Расположение не указано')}</option>)}
+          </select>
+        </label>
+        <label>{t('Описание проблемы')}
+          <textarea name="description" required minLength={5} maxLength={2000} rows={4} disabled={busy} placeholder={t('Опишите, что случилось со шкафчиком')} />
+        </label>
+        <Feedback error={error} />
+        <div className="modal-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={onClose}>{t('Закрыть')}</button>
+          <button className="submit" disabled={busy}>{busy ? t('Отправляем…') : t('Отправить заявку')}</button>
         </div>
       </form>
     </dialog>
