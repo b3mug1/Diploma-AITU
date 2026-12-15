@@ -5,6 +5,7 @@ import { AuthGate } from './auth/AuthGate';
 import { StudentDashboard } from './dashboards/StudentDashboard';
 import { TechnicianDashboard } from './dashboards/TechnicianDashboard';
 import { Splash } from './ui/Splash';
+import './ui/theme';
 import './styles/styles.css';
 import { t, useLanguage } from './i18n/i18n';
 

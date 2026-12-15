@@ -11,6 +11,7 @@ import { useReveal } from '../ui/motion';
 import { useTableLabels } from '../ui/tableLabels';
 import { dateText, serverText, statusName, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 // Phones show this many sections in the bottom bar; the rest open with «Ещё».
 const PRIMARY_SECTIONS = 4;
@@ -137,12 +138,14 @@ export function DashboardShell({
             <button type="button" className="avatar" aria-label={t('Меню аккаунта')} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
             {menuOpen && <div className="account-menu">
               <p><b>{user.username}</b><small>{t(roleNames[user.role] || user.role)}</small></p>
+              <ThemeToggle className="menu-item menu-theme" withLabel />
               <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />{t('Сменить пароль')}</button>
               <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
             </div>}
           </div>
           <span className="topbar-title" aria-hidden="true">Lockera</span>
           <LanguageSwitch />
+          <ThemeToggle className="round-button topbar-theme" />
           <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
             <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
           </button>
