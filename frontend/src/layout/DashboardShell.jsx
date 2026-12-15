@@ -6,6 +6,7 @@ import { insightNavigation } from '../insights/insightNavigation';
 import { AuditPanel } from '../insights/AuditPanel';
 import { ReportsPanel } from '../insights/ReportsPanel';
 import { Icon } from '../ui/Icon';
+import { Logo } from '../ui/Logo';
 import { useReveal } from '../ui/motion';
 import { useTableLabels } from '../ui/tableLabels';
 import { dateText, serverText, statusName, t } from '../i18n/i18n';
@@ -91,7 +92,7 @@ export function DashboardShell({
   return (
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
-        <a className="brand" href="/" aria-label="Lockera"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>Lockera</span></a>
+        <a className="brand" href="/" aria-label="Lockera"><Logo className="brand-mark" size={44} /><span>Lockera</span></a>
         <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>
           {sections.slice(0, hasMore ? PRIMARY_SECTIONS : undefined).map((item) => (
             <button

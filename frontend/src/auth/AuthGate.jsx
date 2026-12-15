@@ -1,24 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { hasToken, request, setToken } from '../api/api';
 import { Icon } from '../ui/Icon';
+import { Logo } from '../ui/Logo';
 import { useReveal } from '../ui/motion';
 import { serverText, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { Aurora } from './Aurora';
 
 const DARK_THEME = '#05070d';
-
-/** A locker door with a keyhole. */
-function BrandSymbol() {
-  return (
-    <svg className="signin-symbol" viewBox="0 0 24 24" aria-hidden="true">
-      <rect width="24" height="24" rx="6.5" fill="#1b6ef3" />
-      <rect x="6.25" y="4" width="11.5" height="16" rx="2.4" fill="#fff" />
-      <path d="M9.5 7.25h5 M9.5 9.25h5" stroke="#1b6ef3" strokeWidth="1" strokeLinecap="round" />
-      <path d="M12 11.6a1.75 1.75 0 0 1 .95 3.2l.5 2.4h-2.9l.5-2.4a1.75 1.75 0 0 1 .95-3.2" fill="#1b6ef3" />
-    </svg>
-  );
-}
 
 // No answer, a timeout or a gateway error: the browser's own text would not help the user.
 function loginError(error) {
@@ -122,7 +111,7 @@ export function AuthGate({ children }) {
       <main className="signin" aria-busy="true">
         <Aurora />
         <section className="signin-panel">
-          <p className="signin-brand"><BrandSymbol />Lockera</p>
+          <p className="signin-brand"><Logo className="signin-symbol" size={44} />Lockera</p>
           <p role="status">{t('Загружаем…')}</p>
         </section>
       </main>
@@ -134,7 +123,7 @@ export function AuthGate({ children }) {
       <Aurora />
       <div className="signin-top"><LanguageSwitch /></div>
       <section className="signin-panel">
-        <p className="signin-brand" data-reveal><BrandSymbol />Lockera</p>
+        <p className="signin-brand" data-reveal><Logo className="signin-symbol" size={44} />Lockera</p>
         <h1 data-reveal>{t('Вход в систему')}</h1>
         <form onSubmit={login} data-reveal>
           <div className="signin-field">

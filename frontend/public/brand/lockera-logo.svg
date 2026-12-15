@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 64" width="250" height="64" role="img" aria-label="Lockera">
+  <defs>
+    <linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a86f7"/>
+      <stop offset="1" stop-color="#1257d1"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#lk-bg)"/>
+  <rect x="17" y="12" width="30" height="40" rx="7" fill="#fff"/>
+  <rect x="24" y="19" width="16" height="3" rx="1.5" fill="#1b6ef3" opacity=".28"/>
+  <rect x="24" y="25" width="16" height="3" rx="1.5" fill="#1b6ef3" opacity=".28"/>
+  <circle cx="32" cy="38" r="4.600" fill="#0d0e12"/>
+  <path d="M30.300 40.500h3.400l1.100 7h-5.600z" fill="#0d0e12"/>
+  <text x="80" y="44" font-family="Onest, Inter, 'Segoe UI', system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.200" fill="#0d0e12">Lockera</text>
+</svg>
