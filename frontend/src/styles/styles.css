@@ -288,6 +288,7 @@ th:last-child:not(:first-child) { text-align: right; }
 .map-detail h4 { margin-top: 18px; font-size: .95rem; }
 .map-detail p, .map-detail ul { color: var(--muted); }
 .map-detail ul { padding-left: 18px; }
+.map-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
 /* Dialogs */
 .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0d0e1280; backdrop-filter: blur(8px); animation: fade .2s ease; }

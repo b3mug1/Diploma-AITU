@@ -157,40 +157,86 @@ describe('audit', () => {
 });
 
 describe('reports', () => {
+  const locations = [{ location: 'Building A', total: 4, by_status: { available: 3, occupied: 1, maintenance: 0, out_of_service: 0 } }];
+  const repairsReport = {
+    generated_at: '2026-11-08T10:00:00Z',
+    repairs_by_status: [
+      { status: 'open', count: 2 },
+      { status: 'assigned', count: 0 },
+      { status: 'in_progress', count: 1 },
+      { status: 'resolved', count: 3 },
+      { status: 'cancelled', count: 0 },
+    ],
+  };
+  function mockReports({ summary, locations: locationResult, repairs } = {}) {
+    request.mockImplementation((path) => {
+      if (path.endsWith('/summary')) return summary ?? Promise.resolve(report);
+      if (path.endsWith('/locations')) return locationResult ?? Promise.resolve(locations);
+      if (path.endsWith('/repairs')) return repairs ?? Promise.resolve(repairsReport);
+      return Promise.reject(new Error(`Unexpected report path: ${path}`));
+    });
+  }
+
   it('shows loading and handles a location report error independently', async () => {
-    request.mockImplementation(path => path.endsWith('summary') ? Promise.resolve(report) : Promise.reject(new Error('Locations unavailable')));
+    mockReports({ locations: Promise.reject(new Error('Locations unavailable')) });
     render(<ReportsPanel />);
-    expect(screen.getAllByRole('status')).toHaveLength(2);
+    expect(screen.getAllByRole('status')).toHaveLength(3);
     expect(await screen.findByText('25%')).toBeTruthy();
     expect((await screen.findByRole('alert')).textContent).toContain('Locations unavailable');
   });
-  it('renders server summary values and location status counts', async () => {
-    request.mockImplementation(path => Promise.resolve(path.endsWith('summary') ? report : [{ location: 'Building A', total: 4, by_status: { available: 3, occupied: 1, maintenance: 0, out_of_service: 0 } }]));
+
+  it('renders server summary values, location counts, and the repair report', async () => {
+    mockReports();
     render(<ReportsPanel />);
     expect(await screen.findByText('25%')).toBeTruthy();
     expect(await screen.findByText('Building A')).toBeTruthy();
     expect(request).toHaveBeenCalledWith('/admin/reports/summary');
     expect(request).toHaveBeenCalledWith('/admin/reports/locations');
-    const row = screen.getByText('Building A').closest('tr');
-    expect(within(row).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Building A', '4', '3', '1', '0', '0']);
+    expect(request).toHaveBeenCalledWith('/admin/reports/repairs');
+    const locationRow = screen.getByText('Building A').closest('tr');
+    expect(within(locationRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Building A', '4', '3', '1', '0', '0']);
+
+    const repairTable = await screen.findByRole('table', { name: 'Заявки по статусам' });
+    const openRow = within(repairTable).getByText('Новая').closest('tr');
+    expect(within(openRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Новая', '2']);
+    const resolvedRow = within(repairTable).getByText('Решена').closest('tr');
+    expect(within(resolvedRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Решена', '3']);
   });
 
-  it('keeps locations usable if summary fails and retries only summary', async () => {
-    request.mockImplementation(path => path.endsWith('summary') ? Promise.reject(new Error('Summary unavailable')) : Promise.resolve([{ location: 'Building B', total: 1, by_status: { available: 1 } }]));
+  it('keeps other reports usable if summary fails and retries only summary', async () => {
+    mockReports({ summary: Promise.reject(new Error('Summary unavailable')) });
     render(<ReportsPanel />);
     expect((await screen.findByRole('alert')).textContent).toContain('Summary unavailable');
-    expect(await screen.findByText('Building B')).toBeTruthy();
+    expect(await screen.findByText('Building A')).toBeTruthy();
+    expect(await screen.findByRole('table', { name: 'Заявки по статусам' })).toBeTruthy();
     request.mockResolvedValue(report);
     await userEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }));
     expect(await screen.findByText('25%')).toBeTruthy();
     expect(request.mock.calls.filter(([path]) => path.endsWith('locations'))).toHaveLength(1);
+    expect(request.mock.calls.filter(([path]) => path.endsWith('repairs'))).toHaveLength(1);
+  });
+
+  it('shows a repair report error with its own retry', async () => {
+    mockReports({ repairs: Promise.reject(new Error('Repairs unavailable')) });
+    render(<ReportsPanel />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Repairs unavailable');
+    expect(await screen.findByText('25%')).toBeTruthy();
+    expect(await screen.findByText('Building A')).toBeTruthy();
+    request.mockResolvedValueOnce(repairsReport);
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }));
+    expect(await screen.findByRole('table', { name: 'Заявки по статусам' })).toBeTruthy();
   });
 
   it('shows empty states for an empty registry', async () => {
-    request.mockImplementation(path => Promise.resolve(path.endsWith('summary') ? { ...report, lockers_total: 0, students_total: 0, assignments_total: 0 } : []));
+    mockReports({
+      summary: Promise.resolve({ ...report, lockers_total: 0, students_total: 0, assignments_total: 0 }),
+      locations: Promise.resolve([]),
+      repairs: Promise.resolve({ generated_at: '2026-11-08T10:00:00Z', repairs_by_status: [] }),
+    });
     render(<ReportsPanel />);
     expect(await screen.findByText('Пока нет данных для сводки')).toBeTruthy();
     expect(await screen.findByText('Расположений пока нет')).toBeTruthy();
+    expect(await screen.findByText('Заявок пока нет')).toBeTruthy();
   });
 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { request, setToken } from '../api/api';
+import { hasToken, request, setToken } from '../api/api';
 import { Icon } from '../ui/Icon';
 import { useReveal } from '../ui/motion';
 import { serverText, t } from '../i18n/i18n';
@@ -31,6 +31,7 @@ export function AuthGate({ children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [passwordShown, setPasswordShown] = useState(false);
+  const [checking, setChecking] = useState(() => hasToken());
   const signedIn = Boolean(user);
   const page = useReveal(signedIn);
 
@@ -64,6 +65,16 @@ export function AuthGate({ children }) {
       window.removeEventListener('session-expired', expired);
       window.removeEventListener('password-changed', passwordChanged);
     };
+  }, []);
+
+  useEffect(() => {
+    if (!hasToken()) return undefined;
+    let active = true;
+    request('/auth/me')
+      .then((profile) => { if (active) setUser(profile); })
+      .catch(() => { if (active) setToken(null); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
   }, []);
 
   async function login(event) {
@@ -105,6 +116,18 @@ export function AuthGate({ children }) {
   }
 
   if (user) return children({ user, onLogout: logout, loggingOut: busy });
+
+  if (checking) {
+    return (
+      <main className="signin" aria-busy="true">
+        <Aurora />
+        <section className="signin-panel">
+          <p className="signin-brand"><BrandSymbol />Lockera</p>
+          <p role="status">{t('Загружаем…')}</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="signin" ref={page}>

@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminDashboard } from './AdminDashboard';
-import { importCsv, listAll, request } from '../api/api';
+import { exportCsv, importCsv, listAll, request } from '../api/api';
 
-vi.mock('../api/api', () => ({ listAll: vi.fn(), request: vi.fn(), importCsv: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
+vi.mock('../api/api', () => ({ listAll: vi.fn(), request: vi.fn(), importCsv: vi.fn(), exportCsv: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 
 const adminUser = { id: 1, username: 'admin', role: 'admin' };
 
@@ -372,5 +372,102 @@ describe('AdminDashboard', () => {
     );
     expect(await screen.findByText(/Завершено назначений: 2/)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('exports lockers, students, and assignments as CSV from their tabs', async () => {
+    const user = userEvent.setup();
+    mockInitialLists();
+    exportCsv.mockResolvedValue('export.csv');
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    expect(exportCsv).toHaveBeenLastCalledWith('/lockers/export');
+    expect(await screen.findByText('Файл экспорта сохранён.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Студенты/ }));
+    await screen.findByText('Student One');
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    expect(exportCsv).toHaveBeenLastCalledWith('/students/export');
+
+    await user.click(screen.getByRole('button', { name: /Назначения/ }));
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    expect(exportCsv).toHaveBeenLastCalledWith('/assignments/export?active_only=false');
+  });
+
+  it('shows an export error in the dashboard feedback', async () => {
+    const user = userEvent.setup();
+    mockInitialLists();
+    exportCsv.mockRejectedValueOnce(new Error('Export failed'));
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+
+    await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Export failed');
+  });
+
+  it('assigns an available locker from the map with a student search', async () => {
+    const user = userEvent.setup();
+    const students = [
+      { id: 2, student_code: 'SYN-01', full_name: 'Student One' },
+      { id: 3, student_code: 'SYN-02', full_name: 'Student Two' },
+    ];
+    mockInitialLists({ students });
+    mockInitialLists({
+      lockers: [{ id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'occupied' }],
+      students,
+      assignments: [{ id: 9, student_id: 3, locker_id: 1, started_at: '2026-01-02T09:00:00Z', ended_at: null }],
+    });
+    request.mockResolvedValueOnce({ id: 9, student_id: 3, locker_id: 1, started_at: '2026-01-02T09:00:00Z', ended_at: null });
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+
+    await user.click(screen.getByRole('button', { name: 'Карта' }));
+    await user.click(screen.getByRole('button', { name: 'Шкафчик A-01' }));
+    await user.click(screen.getByRole('button', { name: 'Назначить' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('A-01');
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Поиск студента' }), 'SYN-02');
+    expect(within(dialog).queryByRole('option', { name: /Student One/ })).toBeNull();
+    expect(within(dialog).getByRole('option', { name: /Student Two/ })).toBeTruthy();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Студент' }), '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/assignments', {
+        method: 'POST',
+        body: { student_id: 3, locker_id: 1 },
+      }),
+    );
+  });
+
+  it('clears a stale error when opening repair and password dialogs', async () => {
+    const user = userEvent.setup();
+    mockInitialLists({
+      repairs: [{ id: 5, locker_id: 1, description: 'Не закрывается замок', reporter_id: 1, technician_id: null, status: 'open', created_at: '2026-01-01T08:00:00Z', updated_at: '2026-01-01T08:00:00Z' }],
+      users: [adminUser, { id: 20, username: 'tech1', role: 'technician', is_active: true }],
+    });
+    request.mockRejectedValueOnce(new Error('Status failed'));
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Статус A-01' }), 'maintenance');
+    expect((await screen.findByRole('alert')).textContent).toContain('Status failed');
+
+    await user.click(screen.getByRole('button', { name: /Ремонт/ }));
+    await user.click(await screen.findByRole('button', { name: 'Назначить' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Закрыть' }));
+
+    await user.click(screen.getByRole('button', { name: /Учётные записи/ }));
+    await user.click(await screen.findByRole('button', { name: 'Сбросить пароль' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
