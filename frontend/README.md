@@ -1,4 +1,4 @@
-# AITU Locker Management frontend
+# Lockera frontend
 
 React 18 + Vite interface for the three project roles. The backend API remains
 the authority for authentication and permissions.

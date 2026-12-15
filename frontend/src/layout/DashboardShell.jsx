@@ -90,7 +90,7 @@ export function DashboardShell({
   return (
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
-        <a className="brand" href="/" aria-label="AITU Locker Management System"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>AITU Lockers</span></a>
+        <a className="brand" href="/" aria-label="Lockera"><span className="brand-mark"><Icon name="lock" size={20} /></span><span>Lockera</span></a>
         <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>
           {sections.map((item, index) => (
             <button
@@ -124,7 +124,7 @@ export function DashboardShell({
               <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
             </div>}
           </div>
-          <span className="topbar-title" aria-hidden="true">AITU Lockers</span>
+          <span className="topbar-title" aria-hidden="true">Lockera</span>
           <LanguageSwitch />
           <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
             <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}

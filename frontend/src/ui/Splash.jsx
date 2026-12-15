@@ -21,7 +21,7 @@ export function Splash() {
   return (
     <div className="splash" ref={ref} aria-hidden="true">
       <div className="splash-doors"><i /><i /><i /><i /><i /><i /></div>
-      <p>AITU Lockers</p>
+      <p>Lockera</p>
     </div>
   );
 }

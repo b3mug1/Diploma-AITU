@@ -111,7 +111,7 @@ export function AuthGate({ children }) {
       <Aurora />
       <div className="signin-top"><LanguageSwitch /></div>
       <section className="signin-panel">
-        <p className="signin-brand" data-reveal><BrandSymbol />AITU Lockers</p>
+        <p className="signin-brand" data-reveal><BrandSymbol />Lockera</p>
         <h1 data-reveal>{t('Вход в систему')}</h1>
         <form onSubmit={login} data-reveal>
           <div className="signin-field">
