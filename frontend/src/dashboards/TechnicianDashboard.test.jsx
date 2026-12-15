@@ -70,4 +70,81 @@ describe('TechnicianDashboard', () => {
     expect(await screen.findByText('Заменён замок')).toBeTruthy();
     expect(request.mock.calls.filter(([path]) => path === '/lockers/3')).toHaveLength(1);
   });
+
+  it('filters the queue by status and searches by locker number or text', async () => {
+    const user = userEvent.setup();
+    const base = { created_at: '2026-11-10T10:00:00Z', updated_at: '2026-11-10T10:00:00Z', resolution: null };
+    const repairs = [
+      { ...base, id: 1, locker_id: 1, description: 'Сломана дверца', status: 'assigned' },
+      { ...base, id: 2, locker_id: 2, description: 'Не закрывается замок', status: 'in_progress' },
+      { ...base, id: 3, locker_id: 3, description: 'Проверка', status: 'resolved', resolution: 'Заменён замок' },
+    ];
+    const lockers = {
+      1: { id: 1, locker_number: 'A-01', location: 'Block A', block: 'C1', floor: 1 },
+      2: { id: 2, locker_number: 'A-02', location: 'Block A', block: 'C1', floor: 1 },
+      3: { id: 3, locker_number: 'A-03', location: 'Block B', block: 'C2', floor: 2 },
+    };
+    listAll.mockResolvedValueOnce(repairs);
+    request.mockImplementation(async (path) => lockers[Number(path.split('/').pop())]);
+
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+    expect(await screen.findByText('A-01')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'В работе' }));
+    expect(screen.getByText('A-02')).toBeTruthy();
+    expect(screen.queryByText('A-01')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Решены' }));
+    expect(screen.getByText('A-03')).toBeTruthy();
+    expect(screen.queryByText('A-02')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Все' }));
+    const search = screen.getByRole('searchbox', { name: 'Поиск по очереди' });
+    await user.type(search, 'A-02');
+    expect(screen.getByText('A-02')).toBeTruthy();
+    expect(screen.queryByText('A-01')).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, 'дверца');
+    expect(screen.getByText('A-01')).toBeTruthy();
+    expect(screen.queryByText('A-03')).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, 'Заменён замок');
+    expect(screen.getByText('A-03')).toBeTruthy();
+    expect(screen.queryByText('A-01')).toBeNull();
+  });
+
+  it('groups the queue by locker location and shows the reopening comment', async () => {
+    const base = { created_at: '2026-11-10T10:00:00Z', updated_at: '2026-11-10T10:00:00Z', resolution: null, status: 'assigned', reopen_comment: null };
+    listAll.mockResolvedValueOnce([
+      { ...base, id: 1, locker_id: 1, description: 'Замок', reopen_comment: 'Проблема осталась: замок не закрывается' },
+      { ...base, id: 2, locker_id: 2, description: 'Петля' },
+    ]);
+    request.mockImplementation(async (path) => (
+      path.endsWith('/1')
+        ? { id: 1, locker_number: 'A-01', location: 'Block A', block: 'C1', floor: 1 }
+        : { id: 2, locker_number: 'B-02', location: null, block: 'C2', floor: 2 }
+    ));
+
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+    expect(await screen.findByText('A-01')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Корпус C1/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Корпус C2/ })).toBeTruthy();
+    expect(screen.getByText('Студент вернул заявку: проблема осталась')).toBeTruthy();
+    expect(screen.getByText('Проблема осталась: замок не закрывается')).toBeTruthy();
+  });
+
+  it('explains an empty result when filters match nothing', async () => {
+    const user = userEvent.setup();
+    listAll.mockResolvedValueOnce([{ id: 1, locker_id: 1, description: 'Замок', status: 'assigned', resolution: null, created_at: '2026-11-10T10:00:00Z', updated_at: '2026-11-10T10:00:00Z' }]);
+    request.mockResolvedValue({ id: 1, locker_number: 'A-01', location: 'Block A' });
+
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Поиск по очереди' }), 'нет такой заявки');
+    expect(screen.getByText('Заявок не найдено')).toBeTruthy();
+    expect(screen.getByText('Измените фильтр или поисковый запрос.')).toBeTruthy();
+  });
 });
