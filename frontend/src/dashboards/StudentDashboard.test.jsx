@@ -230,4 +230,14 @@ describe('StudentDashboard', () => {
     const form = await screen.findByRole('dialog', { name: 'Сообщить о неисправности' });
     expect(within(form).getByRole('combobox').value).toBe('5');
   });
+
+  it('shows until when the locker is assigned', async () => {
+    const assignment = { id: 1, locker_id: 5, started_at: '2026-11-01T10:00:00Z', ended_at: null, due_date: '2027-06-30' };
+    listAll.mockImplementation(async (path) => (path.startsWith('/assignments') ? [assignment] : []));
+    request.mockImplementation(async (path) => (path === '/lockers/5' ? { id: 5, locker_number: 'C1-105', location: 'Block C1', status: 'occupied' } : {}));
+    render(<StudentDashboard user={studentUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('C1-105');
+    expect(screen.getByText('Срок до')).toBeTruthy();
+    expect(screen.getByText(/30 июн\. 2027/)).toBeTruthy();
+  });
 });

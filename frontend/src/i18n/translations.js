@@ -38,6 +38,8 @@ export const translations = {
   'По шкафчику «{code}» у вас нет заявок': ['«{code}» шкафшасы бойынша сізде өтінімдер жоқ', 'You have no requests for locker “{code}”'],
   'Шкафчик «{code}» не закреплён за вами': ['«{code}» шкафшасы сізге бекітілмеген', 'Locker “{code}” is not assigned to you'],
   'По шкафчику {code} уже есть открытая заявка': ['{code} шкафшасы бойынша ашық өтінім бар', 'Locker {code} already has an open request'],
+  'Срок до': ['Мерзімі', 'Due'],
+  'Просрочено': ['Мерзімі өткен', 'Overdue'],
   'Светлая тема': ['Жарық тақырып', 'Light theme'],
   'Тёмная тема': ['Қараңғы тақырып', 'Dark theme'],
   'Сменить пароль': ['Құпиясөзді өзгерту', 'Change password'],

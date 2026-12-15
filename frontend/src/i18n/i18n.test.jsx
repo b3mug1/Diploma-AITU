@@ -72,3 +72,13 @@ it('formats dates in the chosen language', () => {
   setLanguage('en');
   expect(formatDate(value)).toBe('14 Dec 2026, 09:05');
 });
+
+it('translates the due date reminders from the API', () => {
+  const soon = 'Locker C1-101: the assignment ends on 2027-06-30. Reminder at 7 days.';
+  const over = 'Locker C1-101: the assignment ended on 2027-06-30. Please vacate the locker.';
+  expect(serverText(soon)).toBe('Шкафчик C1-101: назначение заканчивается 2027-06-30. Напоминание за 7 дн.');
+  expect(serverText(over)).toBe('Шкафчик C1-101: назначение закончилось 2027-06-30. Освободите шкафчик.');
+  expect(serverText('Assignment due date')).toBe('Срок назначения');
+  act(() => setLanguage('kk'));
+  expect(serverText(soon)).toBe('C1-101 шкафшасы: тағайындау 2027-06-30 күні аяқталады. Еске салу: 7 күн қалды.');
+});

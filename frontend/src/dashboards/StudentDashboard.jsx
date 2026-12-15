@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { listAll, request } from '../api/api';
-import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
+import { DashboardShell, EmptyState, Feedback, formatDate, formatDay, StatusBadge } from '../layout/DashboardShell';
 import { LockerDoor, lockerTypeName, RepairProgress } from '../ui/locker';
 import { useReveal, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
@@ -201,6 +201,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
                   {locker?.block && <div><dt>{t('Корпус')}</dt><dd>{locker.block}</dd></div>}
                   {locker?.floor && <div><dt>{t('Этаж')}</dt><dd>{locker.floor}</dd></div>}
                   <div><dt>{t('Назначен')}</dt><dd>{formatDate(item.started_at)}</dd></div>
+                  {item.due_date && <div><dt>{t('Срок до')}</dt><dd>{formatDay(item.due_date)}</dd></div>}
                 </dl>
               </div>
             </article>;

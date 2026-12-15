@@ -227,3 +227,7 @@ A sticker holds the address `https://<site>/l/<locker number>` and nothing else,
 - Everyone: the scan button in the top bar reads a sticker with the camera (HTTPS is required) or takes the number typed by hand. An administrator gets the locker found in the registry, a student gets the repair form for their own locker, a technician gets their queue filtered by the locker.
 - Opening a sticker address with the phone camera does the same after sign-in.
 - Encoding and decoding run in the browser (`qrcode`, `jsqr`); no backend changes.
+
+## Assignment terms
+
+Every assignment lasts until the end of the academic year, the same day for everyone (`ACADEMIC_YEAR_END`, `MM-DD`, default `06-30`, set on the backend). The API returns it as `due_date` for active assignments; students see it on their locker card and administrators in the assignments table with an *Overdue* mark. A student gets a notification at 30, 7 and 1 days before the date and one after it; nothing is ended automatically. Reminders are created when the student's notifications are read, once per stage.

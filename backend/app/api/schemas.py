@@ -1,10 +1,18 @@
 """API request and response schemas."""
 
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from app.db.models import LockerBlock, LockerStatus, LockerType, RepairStatus, Role
+from app.services.terms import academic_year_end
 
 
 class RegistryInput(BaseModel):
@@ -105,6 +113,14 @@ class AssignmentRead(BaseModel):
     locker_id: int
     started_at: datetime
     ended_at: datetime | None
+
+    @computed_field
+    @property
+    def due_date(self) -> date | None:
+        """The end of the academic year for an active assignment, empty once it has ended."""
+        if self.ended_at is not None:
+            return None
+        return academic_year_end(self.started_at.date())
 
 
 class Login(BaseModel):

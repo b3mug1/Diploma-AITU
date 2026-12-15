@@ -17,9 +17,11 @@ from app.db.models import (
     Notification,
     RepairRequest,
     RepairStatus,
+    Role,
     Student,
     User,
 )
+from app.services.terms import send_due_reminders
 
 router = APIRouter()
 
@@ -32,6 +34,8 @@ def list_notifications(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    if user.role == Role.STUDENT and user.student_id is not None:
+        send_due_reminders(db, user.student_id)
     statement = select(Notification).where(Notification.user_id == user.id)
     if unread_only:
         statement = statement.where(Notification.read_at.is_(None))

@@ -9,7 +9,7 @@ import { Icon } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
 import { useReveal } from '../ui/motion';
 import { useTableLabels } from '../ui/tableLabels';
-import { dateText, serverText, statusName, t } from '../i18n/i18n';
+import { dateText, dayText, serverText, statusName, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { ScanDialog } from '../ui/ScanDialog';
@@ -192,6 +192,13 @@ export function Feedback({ error, notice }) {
 
 export function StatusBadge({ status }) {
   return <span className={`badge status-${status}`}>{statusName(status)}</span>;
+}
+
+/** A due date from the API ("2027-06-30"), shown without a time. */
+export function formatDay(value) {
+  if (!value) return '—';
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? '—' : dayText(date);
 }
 
 export function formatDate(value) {

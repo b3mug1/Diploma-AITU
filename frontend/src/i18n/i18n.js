@@ -78,6 +78,12 @@ export function serverText(message) {
 
 const kazakhMonths = ['қаң.', 'ақп.', 'нау.', 'сәу.', 'мам.', 'мау.', 'шіл.', 'там.', 'қыр.', 'қаз.', 'қар.', 'жел.'];
 
+/** A date without the time of day. */
+export function dayText(date) {
+  if (language === 'kk') return `${date.getFullYear()} ж. ${date.getDate()} ${kazakhMonths[date.getMonth()]}`;
+  return date.toLocaleDateString(language === 'en' ? 'en-GB' : 'ru-RU', { dateStyle: 'medium' });
+}
+
 export function dateText(date) {
   if (language === 'kk') {
     // Not every browser ships Kazakh date formats.
