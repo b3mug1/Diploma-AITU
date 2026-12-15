@@ -214,3 +214,16 @@ Shared building blocks live in `src/ui/`: ring charts, the locker map and door
 art, loading skeletons and the opening animation. Motion uses
 [Anime.js](https://animejs.com) and is skipped when the system asks for reduced
 motion.
+
+## Dark theme
+
+The button next to the language switch (on phones, in the account menu) toggles the dark theme. Until a choice is made the theme follows the device; the choice is kept in the browser. Colors are tokens in `:root` and `:root[data-theme='dark']` in `src/styles/styles.css`: use them instead of literal colors.
+
+## QR codes for lockers
+
+A sticker holds the address `https://<site>/l/<locker number>` and nothing else, so it grants no access: the page still needs a sign-in and the backend still checks roles.
+
+- Administrator: the **QR stickers** button on the lockers screen opens a printable sheet for the lockers in the current list.
+- Everyone: the scan button in the top bar reads a sticker with the camera (HTTPS is required) or takes the number typed by hand. An administrator gets the locker found in the registry, a student gets the repair form for their own locker, a technician gets their queue filtered by the locker.
+- Opening a sticker address with the phone camera does the same after sign-in.
+- Encoding and decoding run in the browser (`qrcode`, `jsqr`); no backend changes.

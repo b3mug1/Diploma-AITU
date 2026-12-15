@@ -12,6 +12,8 @@ import { useTableLabels } from '../ui/tableLabels';
 import { dateText, serverText, statusName, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { ScanDialog } from '../ui/ScanDialog';
+import { parseLockerCode } from '../ui/qr';
 
 // Phones show this many sections in the bottom bar; the rest open with «Ещё».
 const PRIMARY_SECTIONS = 4;
@@ -39,8 +41,22 @@ export function DashboardShell({
   navigation = [],
   activeTab,
   onTabChange,
+  onScanCode,
+  scanReady = true,
   children,
 }) {
+  const [scanOpen, setScanOpen] = useState(false);
+  // A sticker opens /l/<number>: remember the number until the page has its data.
+  const [linkedCode, setLinkedCode] = useState(() => {
+    const match = window.location.pathname.match(/^\/l\/([^/]+)\/?$/);
+    try { return match ? parseLockerCode(decodeURIComponent(match[1])) : null; } catch { return null; }
+  });
+  useEffect(() => {
+    if (!linkedCode || !scanReady || !onScanCode) return;
+    window.history.replaceState(null, '', '/');
+    setLinkedCode(null);
+    onScanCode(linkedCode);
+  }, [linkedCode, scanReady, onScanCode]);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [insightTab, setInsightTab] = useState(null);
   const [unread, setUnread] = useState(0);
@@ -146,6 +162,7 @@ export function DashboardShell({
           <span className="topbar-title" aria-hidden="true">Lockera</span>
           <LanguageSwitch />
           <ThemeToggle className="round-button topbar-theme" />
+          {onScanCode && <button type="button" className="round-button topbar-scan" aria-label={t('Сканировать QR-код')} title={t('Сканировать QR-код')} onClick={() => setScanOpen(true)}><Icon name="scan" size={20} /></button>}
           <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
             <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
           </button>
@@ -160,6 +177,7 @@ export function DashboardShell({
             : allowedInsightTab === 'reports' && user.role === 'admin' ? <ReportsPanel /> : children}
         </div>
       </main>
+      {scanOpen && <ScanDialog onClose={() => setScanOpen(false)} onCode={(code) => { setScanOpen(false); onScanCode(code); }} />}
       {passwordOpen && <ChangePasswordDialog onClose={() => setPasswordOpen(false)} />}
     </div>
   );
