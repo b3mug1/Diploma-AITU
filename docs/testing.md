@@ -38,7 +38,7 @@ npm run test:e2e    # Playwright
 
 ### End-to-end tests
 
-`npm run test:e2e` starts the API on port 8100 with a temporary SQLite database (migrations, first administrator, synthetic accounts) and Vite on port 5174, then drives the installed Google Chrome. Set `E2E_BROWSER=msedge` to use Edge. Nothing is downloaded and no real data is touched; the credentials in `frontend/e2e/accounts.mjs` exist only for the throw-away database.
+`npm run test:e2e` starts the API on port 8100 with a temporary SQLite database (migrations, first administrator, synthetic accounts) and Vite on port 5174, then drives the installed Google Chrome. Set `E2E_BROWSER=msedge` to use Edge. Nothing is downloaded and no real data is touched; the password of the test accounts is random for every run and exists only in the process environment.
 
 In GitHub Actions the `e2e` job of `verify.yml` runs the same command on every push and pull request with the Chrome of the runner image; traces of failed runs are kept as the `e2e-traces` artifact for 7 days, and automatic deployment waits for this job.
 
