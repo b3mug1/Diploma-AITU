@@ -168,11 +168,18 @@ describe('reports', () => {
       { status: 'cancelled', count: 0 },
     ],
   };
+  const trendsReport = {
+    generated_at: '2026-11-08T10:00:00Z',
+    months: [{ month: '2026-10', assignments_started: 3, assignments_ended: 0, repairs_opened: 1 }, { month: '2026-11', assignments_started: 2, assignments_ended: 1, repairs_opened: 0 }],
+    repairs_resolved: 3,
+    average_repair_days: 2.5,
+  };
   function mockReports({ summary, locations: locationResult, repairs } = {}) {
     request.mockImplementation((path) => {
       if (path.endsWith('/summary')) return summary ?? Promise.resolve(report);
       if (path.endsWith('/locations')) return locationResult ?? Promise.resolve(locations);
       if (path.endsWith('/repairs')) return repairs ?? Promise.resolve(repairsReport);
+      if (path.endsWith('/trends')) return Promise.resolve(trendsReport);
       return Promise.reject(new Error(`Unexpected report path: ${path}`));
     });
   }
@@ -180,20 +187,24 @@ describe('reports', () => {
   it('shows loading and handles a location report error independently', async () => {
     mockReports({ locations: Promise.reject(new Error('Locations unavailable')) });
     render(<ReportsPanel />);
-    expect(screen.getAllByRole('status')).toHaveLength(3);
-    expect(await screen.findByText('25%')).toBeTruthy();
+    expect(screen.getAllByRole('status')).toHaveLength(4);
+    expect(await screen.findByText('25%', { selector: 'dd' })).toBeTruthy();
     expect((await screen.findByRole('alert')).textContent).toContain('Locations unavailable');
   });
 
   it('renders server summary values, location counts, and the repair report', async () => {
     mockReports();
     render(<ReportsPanel />);
-    expect(await screen.findByText('25%')).toBeTruthy();
-    expect(await screen.findByText('Building A')).toBeTruthy();
+    expect(await screen.findByText('25%', { selector: 'dd' })).toBeTruthy();
+    expect(await screen.findByText('Building A', { selector: 'td' })).toBeTruthy();
     expect(request).toHaveBeenCalledWith('/admin/reports/summary');
     expect(request).toHaveBeenCalledWith('/admin/reports/locations');
     expect(request).toHaveBeenCalledWith('/admin/reports/repairs');
-    const locationRow = screen.getByText('Building A').closest('tr');
+    expect(request).toHaveBeenCalledWith('/admin/reports/trends');
+    expect(await screen.findByText('2,5 дн.')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Динамика за 12 месяцев' })).toBeTruthy();
+    expect(screen.getByText('25%', { selector: '.share-value' })).toBeTruthy();
+    const locationRow = screen.getByText('Building A', { selector: 'td' }).closest('tr');
     expect(within(locationRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Building A', '4', '3', '1', '0', '0']);
 
     const repairTable = await screen.findByRole('table', { name: 'Заявки по статусам' });
@@ -207,11 +218,11 @@ describe('reports', () => {
     mockReports({ summary: Promise.reject(new Error('Summary unavailable')) });
     render(<ReportsPanel />);
     expect((await screen.findByRole('alert')).textContent).toContain('Summary unavailable');
-    expect(await screen.findByText('Building A')).toBeTruthy();
+    expect(await screen.findByText('Building A', { selector: 'td' })).toBeTruthy();
     expect(await screen.findByRole('table', { name: 'Заявки по статусам' })).toBeTruthy();
     request.mockResolvedValue(report);
     await userEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }));
-    expect(await screen.findByText('25%')).toBeTruthy();
+    expect(await screen.findByText('25%', { selector: 'dd' })).toBeTruthy();
     expect(request.mock.calls.filter(([path]) => path.endsWith('locations'))).toHaveLength(1);
     expect(request.mock.calls.filter(([path]) => path.endsWith('repairs'))).toHaveLength(1);
   });
@@ -220,8 +231,8 @@ describe('reports', () => {
     mockReports({ repairs: Promise.reject(new Error('Repairs unavailable')) });
     render(<ReportsPanel />);
     expect((await screen.findByRole('alert')).textContent).toContain('Repairs unavailable');
-    expect(await screen.findByText('25%')).toBeTruthy();
-    expect(await screen.findByText('Building A')).toBeTruthy();
+    expect(await screen.findByText('25%', { selector: 'dd' })).toBeTruthy();
+    expect(await screen.findByText('Building A', { selector: 'td' })).toBeTruthy();
     request.mockResolvedValueOnce(repairsReport);
     await userEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }));
     expect(await screen.findByRole('table', { name: 'Заявки по статусам' })).toBeTruthy();
@@ -257,14 +268,14 @@ describe('role navigation', () => {
 
   it('loads administrative resources only when the administrator selects their screen', async () => {
     listAll.mockResolvedValue([]);
-    request.mockImplementation(path => Promise.resolve(path.endsWith('summary') ? report : []));
+    request.mockImplementation(path => Promise.resolve(path.endsWith('summary') ? report : path.endsWith('trends') ? { months: [], repairs_resolved: 0, average_repair_days: null } : []));
     render(shell('admin'));
     expect(listAll).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: /История действий/ }));
     await screen.findByText('Событий не найдено');
     await userEvent.click(screen.getByRole('button', { name: /Отчёты/ }));
-    expect(await screen.findByText('25%')).toBeTruthy();
+    expect(await screen.findByText('25%', { selector: 'dd' })).toBeTruthy();
   });
 
   it('shows the unread notification count and refreshes it after a read', async () => {

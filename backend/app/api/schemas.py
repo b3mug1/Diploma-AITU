@@ -267,6 +267,20 @@ class AdminReport(BaseModel):
     occupancy_rate_percent: float
 
 
+class MonthTrend(BaseModel):
+    month: str
+    assignments_started: int
+    assignments_ended: int
+    repairs_opened: int
+
+
+class TrendReport(BaseModel):
+    generated_at: datetime
+    months: list[MonthTrend]
+    repairs_resolved: int
+    average_repair_days: float | None
+
+
 class RepairReport(BaseModel):
     generated_at: datetime
     repairs_by_status: list[StatusCount]

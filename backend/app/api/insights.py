@@ -6,7 +6,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.schemas import AdminReport, AuditEventRead, NotificationRead, RepairReport, StatusCount
+from app.api.schemas import (
+    AdminReport,
+    AuditEventRead,
+    MonthTrend,
+    NotificationRead,
+    RepairReport,
+    StatusCount,
+    TrendReport,
+)
 from app.core.security import admin_user, current_user
 from app.db.database import get_db
 from app.db.models import (
@@ -134,4 +142,59 @@ def report_repairs(admin: User = Depends(admin_user), db: Session = Depends(get_
         repairs_by_status=[
             StatusCount(status=status.value, count=counts.get(status, 0)) for status in RepairStatus
         ],
+    )
+
+
+def _month_key(value: datetime) -> str:
+    return f"{value.year:04d}-{value.month:02d}"
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+@router.get("/admin/reports/trends", response_model=TrendReport, tags=["admin"])
+def report_trends(
+    months: int = Query(12, ge=1, le=24),
+    admin: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
+    """Assignments and repair requests per calendar month, oldest first."""
+    now = datetime.now(timezone.utc)
+    keys = []
+    year, month = now.year, now.month
+    for _ in range(months):
+        keys.append(f"{year:04d}-{month:02d}")
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    keys.reverse()
+    since = datetime(int(keys[0][:4]), int(keys[0][5:]), 1, tzinfo=timezone.utc)
+    rows = {
+        key: MonthTrend(month=key, assignments_started=0, assignments_ended=0, repairs_opened=0)
+        for key in keys
+    }
+
+    for column, field in (
+        (Assignment.started_at, "assignments_started"),
+        (Assignment.ended_at, "assignments_ended"),
+        (RepairRequest.created_at, "repairs_opened"),
+    ):
+        model = Assignment if field.startswith("assignments") else RepairRequest
+        for (moment,) in db.execute(select(column).select_from(model).where(column >= since)):
+            row = rows.get(_month_key(_utc(moment)))
+            if row is not None:
+                setattr(row, field, getattr(row, field) + 1)
+
+    spans = [
+        (_utc(closed) - _utc(created)).total_seconds()
+        for created, closed in db.execute(
+            select(RepairRequest.created_at, RepairRequest.closed_at).where(
+                RepairRequest.status == RepairStatus.RESOLVED, RepairRequest.closed_at.is_not(None)
+            )
+        )
+    ]
+    return TrendReport(
+        generated_at=now,
+        months=list(rows.values()),
+        repairs_resolved=len(spans),
+        average_repair_days=round(sum(spans) / len(spans) / 86400, 1) if spans else None,
     )

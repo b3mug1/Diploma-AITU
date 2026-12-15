@@ -643,3 +643,31 @@ body:has(.signin) { background: #05070d; }
   .qr-grid { grid-template-columns: repeat(3, 1fr); max-height: none; overflow: visible; }
   .qr-card { break-inside: avoid; border-color: #aaa; }
 }
+
+/* Charts: two fixed series colors, checked for contrast and color blindness in both themes. */
+:root { --series-1: #1b6ef3; --series-2: #b85a06; }
+:root[data-theme='dark'] { --series-1: #4d8dff; --series-2: #c96d12; }
+.report-chart.wide { max-width: none; }
+.bar-chart { margin: 0; }
+.bar-chart figcaption, .chart-title { margin: 0 0 6px; font-size: 1rem; font-weight: 600; }
+.chart-note { margin: 0 0 10px; color: var(--muted); font-size: .87rem; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; padding: 0; list-style: none; color: var(--muted); font-size: .87rem; }
+.chart-legend li { display: flex; align-items: center; gap: 7px; }
+.chart-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.chart-frame { position: relative; }
+.chart-frame svg { display: block; width: 100%; height: auto; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-axis { fill: var(--muted); font-size: 11px; }
+.chart-hover { fill: var(--hover); }
+.chart-hit { outline: none; }
+.chart-hit:focus-visible { stroke: var(--ink); stroke-width: 1.5; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); display: grid; gap: 3px; padding: 8px 11px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.14); font-size: .83rem; white-space: nowrap; pointer-events: none; }
+.chart-tip span { display: flex; align-items: center; gap: 6px; }
+.chart-table { margin-top: 10px; color: var(--muted); font-size: .87rem; }
+.chart-table summary { cursor: pointer; }
+.share-bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.share-bars li { display: grid; grid-template-columns: minmax(80px, 150px) 1fr 44px; align-items: center; gap: 12px; font-size: .9rem; }
+.share-track { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; }
+.share-fill { display: block; height: 100%; background: var(--series-1); border-radius: 4px; }
+.share-value { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .share-bars li { grid-template-columns: 90px 1fr 40px; gap: 8px; } }

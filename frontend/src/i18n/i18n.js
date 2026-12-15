@@ -78,6 +78,13 @@ export function serverText(message) {
 
 const kazakhMonths = ['қаң.', 'ақп.', 'нау.', 'сәу.', 'мам.', 'мау.', 'шіл.', 'там.', 'қыр.', 'қаз.', 'қар.', 'жел.'];
 
+/** "2026-12" as a short month name. */
+export function monthText(key) {
+  const [year, month] = key.split('-').map(Number);
+  if (language === 'kk') return kazakhMonths[month - 1];
+  return new Date(year, month - 1, 1).toLocaleDateString(language === 'en' ? 'en-GB' : 'ru-RU', { month: 'short' }).replace('.', '');
+}
+
 /** A date without the time of day. */
 export function dayText(date) {
   if (language === 'kk') return `${date.getFullYear()} ж. ${date.getDate()} ${kazakhMonths[date.getMonth()]}`;

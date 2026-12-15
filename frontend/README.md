@@ -231,3 +231,8 @@ A sticker holds the address `https://<site>/l/<locker number>` and nothing else,
 ## Assignment terms
 
 Every assignment lasts until the end of the academic year, the same day for everyone (`ACADEMIC_YEAR_END`, `MM-DD`, default `06-30`, set on the backend). The API returns it as `due_date` for active assignments; students see it on their locker card and administrators in the assignments table with an *Overdue* mark. A student gets a notification at 30, 7 and 1 days before the date and one after it; nothing is ended automatically. Reminders are created when the student's notifications are read, once per stage.
+
+## Analytics
+
+The administrator's *Reports* screen starts with a 12-month chart of new assignments and repair requests (`GET /admin/reports/trends?months=12`, 1 to 24 months), the number of resolved requests and their average repair time. The locations report shows the share of occupied lockers per location. Charts are plain SVG (`src/ui/BarChart.jsx`).
+
