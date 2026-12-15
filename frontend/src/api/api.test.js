@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { importCsv, listAll, request, setToken } from './api';
+import { exportCsv, importCsv, listAll, request, setToken } from './api';
 
-afterEach(() => { setToken(null); vi.unstubAllGlobals(); });
+afterEach(() => { setToken(null); sessionStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it('includes the session bearer token on paginated notification requests', async () => {
   const fetch = vi.fn().mockResolvedValueOnce({ ok: true, status: 200, json: async () => Array.from({ length: 100 }, (_, id) => ({ id })) })
@@ -68,4 +68,64 @@ it('rejects an unsupported CSV registry before calling the API', async () => {
   vi.stubGlobal('fetch', fetch);
   await expect(importCsv('users', 'a,b\n')).rejects.toThrow('Unsupported registry');
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('keeps the session token across a reload until it is cleared', async () => {
+  setToken('persisted-session');
+  expect(sessionStorage.getItem('lockera-session-token')).toBe('persisted-session');
+
+  vi.resetModules();
+  const fetch = vi.fn().mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] });
+  vi.stubGlobal('fetch', fetch);
+  const reloaded = await import('./api');
+  await reloaded.request('/students');
+  expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer persisted-session');
+
+  reloaded.setToken(null);
+  expect(sessionStorage.getItem('lockera-session-token')).toBeNull();
+});
+
+it('downloads an authenticated CSV export with the server file name', async () => {
+  const blob = new Blob(['student_code,full_name\n']);
+  const fetch = vi.fn().mockResolvedValueOnce({
+    ok: true,
+    status: 200,
+    headers: { get: (name) => (name === 'Content-Disposition' ? 'attachment; filename="students_export.csv"' : null) },
+    blob: async () => blob,
+  });
+  vi.stubGlobal('fetch', fetch);
+  const createObjectURL = vi.fn(() => 'blob:export');
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  setToken('admin-session');
+
+  const filename = await exportCsv('/students/export');
+
+  expect(filename).toBe('students_export.csv');
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/v1/students/export',
+    expect.objectContaining({ headers: { Authorization: 'Bearer admin-session' } }),
+  );
+  expect(createObjectURL).toHaveBeenCalledWith(blob);
+  expect(click).toHaveBeenCalledOnce();
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:export');
+});
+
+it('surfaces CSV export failures without saving a file', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: false,
+    status: 403,
+    json: async () => ({ detail: 'Administrator access required.' }),
+  }));
+  const createObjectURL = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
+  setToken('student-session');
+
+  await expect(exportCsv('/students/export')).rejects.toMatchObject({
+    name: 'ApiError',
+    status: 403,
+    message: 'Administrator access required.',
+  });
+  expect(createObjectURL).not.toHaveBeenCalled();
 });

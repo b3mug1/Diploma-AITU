@@ -13,6 +13,7 @@ const paths = {
   refresh: 'M20 11a8 8 0 1 0-2 6 M20 5v6h-6',
   plus: 'M12 5v14 M5 12h14',
   upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
+  download: 'M12 4v12 M7 11l5 5 5-5 M4 20h16',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14 M20 20l-4-4',
   grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   table: 'M3 5h18v14H3z M3 10h18 M9 10v9',

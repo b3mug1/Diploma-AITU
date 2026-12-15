@@ -3,7 +3,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-vi.mock('../api/api', () => ({ request: vi.fn(), listAll: vi.fn(), setToken: vi.fn(), unreadNotificationCount: vi.fn(async () => 0) }));
+vi.mock('../api/api', () => ({ request: vi.fn(), listAll: vi.fn(), setToken: vi.fn(), hasToken: vi.fn(() => false), unreadNotificationCount: vi.fn(async () => 0) }));
 
 import { AuthGate } from '../auth/AuthGate';
 import { formatDate } from '../layout/DashboardShell';

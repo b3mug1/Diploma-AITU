@@ -3,13 +3,14 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ request: vi.fn(), setToken: vi.fn(), listAll: vi.fn() }));
+const api = vi.hoisted(() => ({ request: vi.fn(), setToken: vi.fn(), hasToken: vi.fn(() => false), listAll: vi.fn() }));
 vi.mock('../api/api', () => api);
 
 import { AuthGate } from './AuthGate';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+beforeEach(() => { api.hasToken.mockReturnValue(false); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it('AuthGate logs in and renders authenticated children', async () => {
   api.request
@@ -54,6 +55,44 @@ it('AuthGate shows and hides the password without submitting the form', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Скрыть пароль' }));
   expect(password.type).toBe('password');
   expect(api.request).not.toHaveBeenCalled();
+});
+
+it('AuthGate restores a saved session after reload and clears it when it expires', async () => {
+  api.hasToken.mockReturnValue(true);
+  api.request.mockResolvedValueOnce({ id: 1, username: 'admin', role: 'admin' });
+  render(<AuthGate>{({ user }) => <p>Welcome {user.username}</p>}</AuthGate>);
+
+  await waitFor(() => expect(screen.getByText('Welcome admin')).toBeTruthy());
+  expect(api.request).toHaveBeenCalledWith('/auth/me');
+
+  fireEvent(window, new Event('session-expired'));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Сессия истекла'));
+  expect(api.setToken).toHaveBeenCalledWith(null);
+});
+
+it('AuthGate signs out and clears the saved session', async () => {
+  api.hasToken.mockReturnValue(true);
+  api.request
+    .mockResolvedValueOnce({ id: 1, username: 'admin', role: 'admin' })
+    .mockResolvedValueOnce({});
+  render(<AuthGate>{({ user, onLogout }) => <><p>Welcome {user.username}</p><button onClick={onLogout}>Sign out for test</button></>}</AuthGate>);
+  await waitFor(() => expect(screen.getByText('Welcome admin')).toBeTruthy());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out for test' }));
+
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход в систему' })).toBeTruthy());
+  expect(api.setToken).toHaveBeenCalledWith(null);
+});
+
+it('AuthGate clears the saved session after a password change', async () => {
+  api.hasToken.mockReturnValue(true);
+  api.request.mockResolvedValueOnce({ id: 1, username: 'admin', role: 'admin' });
+  render(<AuthGate>{({ user }) => <p>Welcome {user.username}</p>}</AuthGate>);
+  await waitFor(() => expect(screen.getByText('Welcome admin')).toBeTruthy());
+
+  fireEvent(window, new Event('password-changed'));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Пароль изменён'));
+  expect(api.setToken).toHaveBeenCalledWith(null);
 });
 
 it('AuthGate keeps the username after an error and explains an unreachable server', async () => {

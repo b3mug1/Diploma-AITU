@@ -7,10 +7,12 @@ the authority for authentication and permissions.
 
 - **Administrator:** manage student and locker registries, edit student and locker
   records (including block, floor, and locker type), import registries from UTF-8
-  CSV with row-level error reporting, create assignments, transfer an active
-  assignment to another available locker, end several active assignments in one
-  confirmed action, view and close repair requests, assign technicians, and create
-  or deactivate user accounts, reactivate them, and reset another user's password.
+  CSV with row-level error reporting, export students, lockers, and assignments as
+  CSV, assign a free locker to a student from the locker map using a searchable
+  student picker, create assignments, transfer an active assignment to another
+  available locker, end several active assignments in one confirmed action, view
+  and close repair requests, assign technicians, and create or deactivate user
+  accounts, reactivate them, and reset another user's password.
 - **Student:** view current and previous locker assignments, submit a repair
   request for an assigned locker, and track personal requests and outcomes.
 - **Technician:** view assigned repair requests, mark a repair as in progress,
@@ -22,8 +24,8 @@ the authority for authentication and permissions.
   changes only after a successful API response, and the counter refreshes
   immediately.
 - **Administrator:** view audit history with exact action and actor ID filters and
-  `before`/`after` field diffs, the registry summary report, and locker counts by
-  location and status.
+  `before`/`after` field diffs, the registry summary report, locker counts by
+  location and status, and the repair report by status.
 
 ## Notifications, audit history, and reports
 
@@ -35,9 +37,10 @@ shown with retry controls. New screens include loading, empty, and error states.
 
 Notifications and audit history load all API pages in batches of 100 records.
 Audit filters are submitted explicitly; action matching follows the backend's
-exact-match semantics. Responses from obsolete filters are ignored. Summary and
-location reports load and refresh independently, so a failure in one does not hide
-the other. Reports display server-provided metrics without calculating new reports.
+exact-match semantics. Responses from obsolete filters are ignored. Summary,
+location, and repair reports load and refresh independently, so a failure in one
+does not hide the others. Reports display server-provided metrics without
+calculating new reports.
 
 | Screen | API |
 | --- | --- |
@@ -46,10 +49,14 @@ the other. Reports display server-provided metrics without calculating new repor
 | Audit history (admin) | `GET /admin/audit-events?action=...&actor_id=...` |
 | Summary (admin) | `GET /admin/reports/summary` |
 | Locations (admin) | `GET /admin/reports/locations` |
+| Repair report (admin) | `GET /admin/reports/repairs` |
 | Edit student (admin) | `PATCH /students/{id}` |
 | Edit locker (admin) | `PATCH /lockers/{id}` |
 | Import students (admin) | `POST /students/import` |
 | Import lockers (admin) | `POST /lockers/import` |
+| Export students (admin) | `GET /students/export` |
+| Export lockers (admin) | `GET /lockers/export` |
+| Export assignments (admin) | `GET /assignments/export?active_only=false` |
 | Transfer assignment (admin) | `POST /assignments/{id}/transfer` |
 | End assignments in bulk (admin) | `POST /assignments/end-bulk` |
 
@@ -70,6 +77,24 @@ expect `locker_number` plus optional `location`, `block`, `floor`, and
 `locker_type`. Imports are atomic and create-only: on `422`/`409` the dialog
 renders the `row`, `field`, and `message` of every rejected row and no records
 are saved. The backend limits files to 1 MiB and 1000 data rows.
+
+## CSV export, assignment picker, and sessions
+
+Each registry tab (lockers, students, assignments) has an **Экспорт CSV** button.
+The file is requested with the bearer token, so exports keep the administrator
+permission check, and is saved with the file name from the server's
+`Content-Disposition` header; a failed export is reported in the dashboard
+feedback.
+
+The Assignments dialog searches students by name or code instead of scrolling one
+long list. On the locker map, a free locker offers **Назначить**, which opens the
+same dialog with that locker fixed. Only lockers currently available for
+assignment are offered.
+
+The session token is kept in `sessionStorage`, so a page reload keeps the user
+signed in until the tab is closed. On startup the client restores the profile with
+`GET /auth/me`; sign-out, an expired session, and a password change clear the
+stored token.
 
 ## Assignment transfer and bulk termination
 
@@ -109,9 +134,11 @@ dialogs, shared UI components, `useInsightResource` hook behavior, notifications
 read success/failure, unread filtering and the unread navigation counter,
 empty/loading/error states, retries, audit filters, stale responses, and
 `before`/`after` audit diffs, independent reports, role navigation, pagination,
-session errors, registry editing, CSV import success and row-level failures, and
-assignment transfer and bulk termination confirmation, cancellation, and conflict
-handling.
+session errors, registry editing, CSV import success and row-level failures, CSV
+export requests and failures, assignment transfer and bulk termination
+confirmation, cancellation, and conflict handling, session restoration and
+clearing, searchable student selection and map assignment, repair report loading,
+and stale dialog error reset.
 Tests use synthetic API responses in jsdom. GitHub Actions runs the frontend
 tests and production build alongside the backend and deployment checks
 ([`verify.yml`](../.github/workflows/verify.yml) and
@@ -126,15 +153,19 @@ For manual integration QA, sign in with each role against a running backend:
    refresh. Confirm the navigation counter matches the unread notifications.
 2. As admin, edit a student and a locker (including block, floor, and type),
    then import a small CSV twice: the first import succeeds, the second reports
-   row-level duplicate errors and leaves the registry unchanged.
+   row-level duplicate errors and leaves the registry unchanged. Export the three
+   registries and check that each CSV opens with the expected columns.
 3. As admin, open Audit History, filter by `assignment.created` and the admin ID,
    then reset filters. Confirm the new events appear and edited records show
    `before`/`after` field changes.
-4. Open Reports and compare totals, occupancy, and locations to registry changes.
-5. Sign in as student and technician; confirm Notifications is available and
+4. Open Reports and compare totals, occupancy, locations, and repair status counts
+   to registry changes.
+5. As admin, open the locker map, pick a free locker, find a student by code, and
+   assign the locker; then reload the page and confirm the session is restored.
+6. Sign in as student and technician; confirm Notifications is available and
    administrative screens are absent. The backend must reject direct admin API
    calls from these sessions with 403.
-6. Verify empty states on a fresh database and retry after a simulated API failure.
+7. Verify empty states on a fresh database and retry after a simulated API failure.
 
 ## Local development
 
@@ -158,9 +189,10 @@ For production, [`Dockerfile.prod`](Dockerfile.prod) packages a prebuilt `dist/`
 bundle with Nginx behind Caddy in [`docker-compose.prod.yml`](../docker-compose.prod.yml).
 The root README documents bootstrap, health checks, and shutdown commands.
 
-Session tokens remain in memory and are cleared on logout, session expiry, or
-page reload. Use synthetic records during development; do not enter real student
-information in this prototype.
+The session token is kept in `sessionStorage` and is cleared on logout, session
+expiry, or password change; closing the browser tab ends the session. Use
+synthetic records during development; do not enter real student information in
+this prototype.
 
 ## Languages
 

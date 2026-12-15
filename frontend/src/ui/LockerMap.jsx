@@ -11,7 +11,7 @@ function zoneName(locker) {
 
 const legend = [['available', 'Свободен'], ['occupied', 'Занят'], ['maintenance', 'На ремонте'], ['out_of_service', 'Недоступен']];
 
-export function LockerMap({ lockers, assignments, studentById, onEdit }) {
+export function LockerMap({ lockers, assignments, studentById, onEdit, onAssign, availableIds }) {
   const [selectedId, setSelectedId] = useState(null);
   const ref = useReveal(lockers.map((item) => item.id).join());
   const zones = new Map();
@@ -52,7 +52,10 @@ export function LockerMap({ lockers, assignments, studentById, onEdit }) {
           <p>{zoneName(selected)}</p>
           <h4>{t('Занято мест: {used} из {total}', { used: holders(selected.id).length, total: lockerCapacity(selected.locker_type) })}</h4>
           <ul>{holders(selected.id).map((item) => <li key={item.id}>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</li>)}</ul>
-          <button type="button" className="secondary" onClick={() => onEdit(selected)}>{t('Изменить')}</button>
+          <div className="map-actions">
+            {onAssign && availableIds?.has(selected.id) && <button type="button" onClick={() => onAssign(selected)}>{t('Назначить')}</button>}
+            <button type="button" className="secondary" onClick={() => onEdit(selected)}>{t('Изменить')}</button>
+          </div>
         </> : <p>{t('Нажмите на дверцу, чтобы увидеть, кто занимает шкафчик.')}</p>}
       </aside>
     </div>
