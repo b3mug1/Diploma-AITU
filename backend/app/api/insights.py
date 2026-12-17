@@ -14,6 +14,7 @@ from app.api.schemas import (
     RepairReport,
     StatusCount,
     TrendReport,
+    UnreadCount,
 )
 from app.core.security import admin_user, current_user
 from app.db.database import get_db
@@ -48,6 +49,18 @@ def list_notifications(
     if unread_only:
         statement = statement.where(Notification.read_at.is_(None))
     return list(db.scalars(statement.order_by(Notification.id.desc()).offset(offset).limit(limit)))
+
+
+@router.get("/notifications/unread-count", response_model=UnreadCount, tags=["notifications"])
+def unread_notification_count(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.role == Role.STUDENT and user.student_id is not None:
+        send_due_reminders(db, user.student_id)
+    count = db.scalar(
+        select(func.count(Notification.id)).where(
+            Notification.user_id == user.id, Notification.read_at.is_(None)
+        )
+    )
+    return {"count": count or 0}
 
 
 @router.post(

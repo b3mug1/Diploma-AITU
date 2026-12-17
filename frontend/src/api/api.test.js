@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { exportCsv, importCsv, listAll, request, setToken } from './api';
+import { exportCsv, importCsv, listAll, request, setToken, unreadNotificationCount } from './api';
 
 afterEach(() => { setToken(null); sessionStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -15,6 +15,15 @@ it('includes the session bearer token on paginated notification requests', async
     '/api/v1/notifications?unread_only=true&offset=100&limit=100',
   ]);
   expect(fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer test-session');
+});
+
+it('reads the unread notification count from the dedicated endpoint', async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ count: 7 }) });
+  vi.stubGlobal('fetch', fetch);
+  setToken('test-session');
+  expect(await unreadNotificationCount()).toBe(7);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/notifications/unread-count');
 });
 
 it('expires the session on a notification 401 and preserves the API message', async () => {

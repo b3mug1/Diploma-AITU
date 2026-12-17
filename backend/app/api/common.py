@@ -1,7 +1,7 @@
 """Database helpers shared by the API routers."""
 
-from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from fastapi import HTTPException, Response, status
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -51,3 +51,12 @@ def _lockers_with_open_repair(db: Session, locker_ids: list[int]) -> set[int]:
 
 def _has_open_repair(db: Session, locker_id: int) -> bool:
     return bool(_lockers_with_open_repair(db, [locker_id]))
+
+
+TOTAL_COUNT_HEADER = "X-Total-Count"
+
+
+def set_total_count(db: Session, response: Response, statement) -> None:
+    """Expose the number of rows matching a filtered list, ignoring offset/limit."""
+    total = db.scalar(select(func.count()).select_from(statement.order_by(None).subquery()))
+    response.headers[TOTAL_COUNT_HEADER] = str(total or 0)

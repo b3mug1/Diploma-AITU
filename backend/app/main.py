@@ -30,6 +30,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "Authorization"],
+    expose_headers=["X-Total-Count"],
 )
 
 app.include_router(exports_router, prefix=API_PREFIX)

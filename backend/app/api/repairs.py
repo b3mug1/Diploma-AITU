@@ -2,11 +2,17 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.common import _commit_or_conflict, _flush_or_conflict, _lock_for_update
+from app.api.common import (
+    _commit_or_conflict,
+    _flush_or_conflict,
+    _literal_contains,
+    _lock_for_update,
+    set_total_count,
+)
 from app.api.schemas import (
     RepairAssign,
     RepairCreate,
@@ -130,15 +136,32 @@ def create_repair(
 
 @router.get("", response_model=list[RepairRead])
 def list_repairs(
+    response: Response,
     status: RepairStatus | None = None,
+    q: str | None = Query(default=None, max_length=100),
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    """List visible repairs. `q` matches description, resolution and locker number/location.
+
+    The X-Total-Count response header holds the matching row count before paging.
+    """
     statement = visible_repairs(user).order_by(RepairRequest.id)
     if status is not None:
         statement = statement.where(RepairRequest.status == status)
+    if q and q.strip():
+        pattern = f"%{_literal_contains(q.strip())}%"
+        statement = statement.join(Locker, RepairRequest.locker_id == Locker.id).where(
+            or_(
+                RepairRequest.description.ilike(pattern, escape="\\"),
+                RepairRequest.resolution.ilike(pattern, escape="\\"),
+                Locker.locker_number.ilike(pattern, escape="\\"),
+                Locker.location.ilike(pattern, escape="\\"),
+            )
+        )
+    set_total_count(db, response, statement)
     return list(db.scalars(statement.offset(offset).limit(limit)))
 
 
@@ -157,8 +180,18 @@ def assign_repair(
     repair = get_repair(db, repair_id, user)
     lock_locker(db, repair.locker_id)
     db.refresh(repair)
-    if repair.status not in (RepairStatus.OPEN, RepairStatus.ASSIGNED):
-        raise HTTPException(409, "Only open or assigned requests can be assigned.")
+    previous = db.get(User, repair.technician_id) if repair.technician_id else None
+    orphaned = (
+        repair.status == RepairStatus.IN_PROGRESS
+        and previous is not None
+        and not previous.is_active
+    )
+    if repair.status not in (RepairStatus.OPEN, RepairStatus.ASSIGNED) and not orphaned:
+        raise HTTPException(
+            409,
+            "Only open or assigned requests, or in-progress requests of a deactivated "
+            "technician, can be assigned.",
+        )
     technician = db.get(User, payload.technician_id)
     if not technician or technician.role != Role.TECHNICIAN or not technician.is_active:
         raise HTTPException(422, "Choose an active technician account.")

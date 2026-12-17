@@ -75,8 +75,8 @@ export async function importCsv(registry, csv) {
 }
 
 export async function unreadNotificationCount() {
-  const rows = await listAll('/notifications?unread_only=true');
-  return rows.length;
+  const { count } = await request('/notifications/unread-count');
+  return count;
 }
 
 function filenameFromDisposition(disposition, fallback) {
