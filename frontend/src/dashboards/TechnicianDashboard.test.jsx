@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TechnicianDashboard } from './TechnicianDashboard';
+import { TechnicianDashboard, adminContactHref, studentReaction } from './TechnicianDashboard';
 import { listAll, request } from '../api/api';
 
 vi.mock('../api/api', () => ({ listAll: vi.fn(), request: vi.fn(), unreadNotificationCount: vi.fn().mockResolvedValue(0) }));
@@ -146,5 +146,110 @@ describe('TechnicianDashboard', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Поиск по очереди' }), 'нет такой заявки');
     expect(screen.getByText('Заявок не найдено')).toBeTruthy();
     expect(screen.getByText('Измените фильтр или поисковый запрос.')).toBeTruthy();
+  });
+
+  it('fills the result with a quick template in one tap and still lets it be edited', async () => {
+    const user = userEvent.setup();
+    const repair = { id: 5, locker_id: 1, description: 'Дверца', status: 'in_progress', resolution: null, created_at: '2026-11-10T10:00:00Z', updated_at: '2026-11-10T10:00:00Z' };
+    listAll.mockResolvedValue([repair]);
+    request.mockImplementation(async (path) => (path.startsWith('/lockers/') ? { id: 1, locker_number: 'A-01', location: 'Block A' } : { ...repair, status: 'resolved' }));
+
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: 'Завершить ремонт' }));
+    const result = screen.getByRole('textbox', { name: 'Что было сделано?' });
+
+    await user.click(screen.getByRole('button', { name: 'Отрегулирована петля' }));
+    expect(result.value).toBe('Отрегулирована петля');
+    await user.click(screen.getByRole('button', { name: 'Проблему не обнаружил' }));
+    expect(result.value).toBe('Проблему не обнаружил');
+    await user.click(screen.getByRole('button', { name: 'Заменён замок' }));
+    await user.type(result, ' и смазан');
+    await user.click(screen.getByRole('button', { name: 'Сохранить результат' }));
+
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/repairs/5/status', { method: 'PATCH', body: { status: 'resolved', resolution: 'Заменён замок и смазан' } }));
+  });
+
+  it('shows the admin contact button only when a channel is configured', async () => {
+    const repair = { id: 7, locker_id: 1, description: 'Замок', status: 'assigned', resolution: null, created_at: '2026-11-10T10:00:00Z', updated_at: '2026-11-10T10:00:00Z' };
+    listAll.mockResolvedValue([repair]);
+    request.mockResolvedValue({ id: 1, locker_number: 'A-01', location: 'Block A' });
+
+    const first = render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+    await screen.findByText('A-01');
+    expect(screen.queryByRole('link', { name: /Позвонить или написать админу/ })).toBeNull();
+    first.unmount();
+
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} adminContact="+7 (700) 000-00-00" />);
+    const link = await screen.findByRole('link', { name: /Позвонить или написать админу/ });
+    expect(link.getAttribute('href')).toBe('tel:+77000000000');
+  });
+
+  it('builds tel and mailto links and ignores anything else', () => {
+    expect(adminContactHref('+7 700 000 00 00')).toBe('tel:+77000000000');
+    expect(adminContactHref('admin@example.test', 'Заявка #7')).toBe(`mailto:admin@example.test?subject=${encodeURIComponent('Заявка #7')}`);
+    expect(adminContactHref('javascript:alert(1)')).toBeNull();
+    expect(adminContactHref('')).toBeNull();
+    expect(adminContactHref(undefined)).toBeNull();
+  });
+
+  it('classifies how the student reacted', () => {
+    const now = Date.parse('2026-12-10T12:00:00Z');
+    const resolved = { status: 'resolved', confirmed_at: null, feedback_until: null };
+    expect(studentReaction({ ...resolved, confirmed_at: '2026-12-09T10:00:00Z' }, now)).toBe('confirmed');
+    expect(studentReaction({ ...resolved, feedback_until: '2026-12-11T10:00:00Z' }, now)).toBe('waiting');
+    expect(studentReaction({ ...resolved, feedback_until: '2026-12-01T10:00:00Z' }, now)).toBe('silent');
+    expect(studentReaction({ status: 'assigned', reopen_comment: 'Не закрывается' }, now)).toBe('returned');
+  });
+
+  describe('«Выполнено» tab', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-10T12:00:00Z')); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const done = (id, extra) => ({ id, locker_id: id, description: `Проблема ${id}`, status: 'resolved', resolution: `Итог ${id}`, created_at: '2026-11-01T10:00:00Z', updated_at: '2026-12-09T10:00:00Z', closed_at: '2026-12-09T10:00:00Z', confirmed_at: null, reopen_comment: null, feedback_until: null, ...extra });
+
+    it('lists finished work with dates, the period filter and the student reaction', async () => {
+      const user = userEvent.setup();
+      listAll.mockResolvedValue([
+        done(1, { confirmed_at: '2026-12-09T15:00:00Z' }),
+        done(2, { closed_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' }),
+        done(3, { closed_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z' }),
+        done(4, { status: 'assigned', resolution: null, closed_at: null, reopen_comment: 'Замок всё ещё не закрывается', updated_at: '2026-12-09T18:00:00Z' }),
+        { ...done(5), status: 'in_progress', resolution: null, closed_at: null },
+      ]);
+      request.mockImplementation(async (path) => ({ id: Number(path.split('/').pop()), locker_number: `A-0${path.split('/').pop()}`, location: 'Block A', block: 'C1', floor: 1 }));
+
+      render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+      await screen.findByText('A-01');
+      await user.click(screen.getByRole('button', { name: /Выполнено/ }));
+
+      // Week: the confirmed repair and the one the student sent back; not the 9-day-old or the unfinished one.
+      expect(screen.getByText('Студент подтвердил', { selector: '.badge' })).toBeTruthy();
+      expect(screen.getByText('Проблема осталась', { selector: '.badge' })).toBeTruthy();
+      expect(screen.getByText('Замок всё ещё не закрывается')).toBeTruthy();
+      expect(screen.getByText('Итог 1')).toBeTruthy();
+      expect(screen.queryByText('Итог 2')).toBeNull();
+      expect(screen.queryByText('A-05')).toBeNull();
+      expect(screen.getByText('2 записей')).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: 'Месяц' }));
+      expect(screen.getByText('Итог 2')).toBeTruthy();
+      expect(screen.queryByText('Итог 3')).toBeNull();
+      expect(screen.getByText('Без ответа студента')).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: 'Всё время' }));
+      expect(screen.getByText('Итог 3')).toBeTruthy();
+    });
+
+    it('explains an empty period', async () => {
+      const user = userEvent.setup();
+      listAll.mockResolvedValue([done(1, { closed_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-01T10:00:00Z' })]);
+      request.mockResolvedValue({ id: 1, locker_number: 'A-01', location: 'Block A' });
+
+      render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+      await screen.findByText('A-01');
+      await user.click(screen.getByRole('button', { name: /Выполнено/ }));
+      expect(screen.getByText('Выполненных заявок нет')).toBeTruthy();
+      expect(screen.getByText('За выбранный период ничего не завершено. Выберите другой период.')).toBeTruthy();
+    });
   });
 });

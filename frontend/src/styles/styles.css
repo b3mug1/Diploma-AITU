@@ -169,6 +169,19 @@ h2 { margin: 0; font-size: 1.2rem; }
 /* Cards */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .technician-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.history-stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.card-actions { display: grid; gap: 10px; margin-top: 16px; }
+.card-actions > button, .card-actions > .button-link { min-height: 52px; font-size: 1.02rem; }
+.button-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 20px; border: 1px solid var(--border); border-radius: 999px; font-weight: 500; text-decoration: none; }
+.button-link.secondary { background: var(--surface); color: var(--ink); white-space: normal; text-align: center; }
+.template-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.template-chip { min-height: 46px; white-space: normal; text-align: center; }
+.template-chip[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+.badge.reaction-confirmed { background: var(--ok-bg); color: var(--ok-ink); }
+.badge.reaction-returned { background: var(--warn-bg); color: var(--warn-ink); }
+.badge.reaction-waiting, .badge.reaction-silent { background: var(--soft); color: var(--muted); }
+.badge[class*="reaction-"] { white-space: normal; text-align: left; }
+.reaction-hint { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
 .queue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
 .queue-group + .queue-group { margin-top: 18px; }
 .queue-group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 1rem; }
@@ -595,6 +608,9 @@ body:has(.signin) { background: #05070d; }
   .workflow-form { padding: 0 16px 18px; }
   .workflow-form .submit { justify-self: stretch; }
   .workflow-card { padding: 16px; }
+  .card-actions > button, .card-actions > .button-link { min-height: 56px; width: 100%; }
+  .template-picker { display: grid; grid-template-columns: 1fr; }
+  .template-chip { min-height: 52px; }
   .report-timestamp { padding-inline: 16px; }
   .report-chart { padding-inline: 10px; }
   .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-inline: 10px; }
