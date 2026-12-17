@@ -215,9 +215,9 @@ def test_export_lockers_content(client):
 
     content = response.content.decode("utf-8-sig")
     lines = content.strip().splitlines()
-    assert lines[0] == "locker_number,location,status"
-    assert "A-101,Building A,available" in lines[1]
-    assert "B-202,,available" in lines[2]
+    assert lines[0] == "locker_number,location,block,floor,locker_type,status"
+    assert "A-101,Building A,,,,available" in lines[1]
+    assert "B-202,,,,,available" in lines[2]
 
 
 def test_export_assignments_content(client):
@@ -325,10 +325,10 @@ def test_export_formula_injection_protection_lockers(client):
 
     content = response.content.decode("utf-8-sig")
     rows = list(csv.reader(content.splitlines()))
-    assert rows[0] == ["locker_number", "location", "status"]
+    assert rows[0] == ["locker_number", "location", "block", "floor", "locker_type", "status"]
 
     # Check that formula values are prefixed with single quote
-    for locker_number, location, _status in rows[1:]:
+    for locker_number, location, *_rest in rows[1:]:
         assert locker_number.startswith("'") or locker_number in (
             "NORMAL-LK",
             "ANOTHER",
@@ -392,7 +392,7 @@ def test_export_empty_registries(client):
     response = client.get(f"{API}/lockers/export", headers=admin)
     assert response.status_code == 200
     content = response.content.decode("utf-8-sig")
-    assert content.strip() == "locker_number,location,status"
+    assert content.strip() == "locker_number,location,block,floor,locker_type,status"
 
     # Export empty assignments
     response = client.get(f"{API}/assignments/export", headers=admin)
@@ -450,3 +450,28 @@ def test_export_assignments_active_only_filter(client):
     content = response.content.decode("utf-8-sig")
     lines = content.strip().splitlines()
     assert len(lines) == 3  # header + 2 assignments
+
+
+def test_export_lockers_includes_block_floor_and_type(client):
+    admin = login(client, "admin", "Test-password-123")
+    created = client.post(
+        f"{API}/lockers",
+        headers=admin,
+        json={
+            "locker_number": "=EXPORT-1",
+            "location": "Hall",
+            "block": "C1",
+            "floor": 2,
+            "locker_type": "large_single_pin",
+        },
+    )
+    assert created.status_code == 201, created.text
+    client.post(f"{API}/lockers", headers=admin, json={"locker_number": "EXPORT-2"})
+
+    response = client.get(f"{API}/lockers/export", headers=admin)
+    rows = list(csv.reader(response.content.decode("utf-8-sig").splitlines()))
+    assert rows[0] == ["locker_number", "location", "block", "floor", "locker_type", "status"]
+    full = next(row for row in rows[1:] if row[0].endswith("EXPORT-1"))
+    assert full == ["'=EXPORT-1", "Hall", "C1", "2", "large_single_pin", "available"]
+    bare = next(row for row in rows[1:] if row[0] == "EXPORT-2")
+    assert bare[2:5] == ["", "", ""]

@@ -238,6 +238,10 @@ class NotificationRead(BaseModel):
     read_at: datetime | None
 
 
+class UnreadCount(BaseModel):
+    count: int
+
+
 class AuditEventRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

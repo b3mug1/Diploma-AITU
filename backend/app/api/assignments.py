@@ -2,15 +2,17 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.common import (
     _commit_or_conflict,
     _flush_or_conflict,
     _has_open_repair,
+    _literal_contains,
     _lockers_with_open_repair,
+    set_total_count,
 )
 from app.api.schemas import (
     AssignmentBulkEnd,
@@ -239,14 +241,20 @@ def create_assignment(
     tags=["assignments"],
 )
 def list_assignments(
+    response: Response,
     active_only: bool = Query(default=True),
     student_id: int | None = Query(default=None, gt=0),
     locker_id: int | None = Query(default=None, gt=0),
+    q: str | None = Query(default=None, max_length=100),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> list[Assignment]:
+    """List assignments. `q` matches student code/name and locker number/location.
+
+    The X-Total-Count response header holds the matching row count before paging.
+    """
     statement = select(Assignment).order_by(Assignment.id)
     if user.role == Role.STUDENT:
         statement = statement.where(Assignment.student_id == user.student_id)
@@ -258,6 +266,21 @@ def list_assignments(
         statement = statement.where(Assignment.locker_id == locker_id)
     if active_only:
         statement = statement.where(Assignment.ended_at.is_(None))
+    if q and q.strip():
+        pattern = f"%{_literal_contains(q.strip())}%"
+        statement = (
+            statement.join(Student, Assignment.student_id == Student.id)
+            .join(Locker, Assignment.locker_id == Locker.id)
+            .where(
+                or_(
+                    Student.student_code.ilike(pattern, escape="\\"),
+                    Student.full_name.ilike(pattern, escape="\\"),
+                    Locker.locker_number.ilike(pattern, escape="\\"),
+                    Locker.location.ilike(pattern, escape="\\"),
+                )
+            )
+        )
+    set_total_count(db, response, statement)
     return list(db.scalars(statement.offset(offset).limit(limit)))
 
 

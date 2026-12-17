@@ -89,17 +89,23 @@ def export_students(
 def export_lockers(
     db: Session = Depends(get_db),
 ) -> Response:
-    """Export all lockers as UTF-8 CSV (locker_number, location, status)."""
+    """Export all lockers as UTF-8 CSV.
+
+    Columns: locker_number, location, block, floor, locker_type, status
+    """
     lockers = db.scalars(select(Locker).order_by(Locker.id)).all()
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["locker_number", "location", "status"])
+    writer.writerow(["locker_number", "location", "block", "floor", "locker_type", "status"])
     for locker in lockers:
         writer.writerow(
             [
                 _sanitize_csv_value(locker.locker_number),
                 _sanitize_csv_value(locker.location),
+                _sanitize_csv_value(locker.block),
+                _sanitize_csv_value(None if locker.floor is None else str(locker.floor)),
+                _sanitize_csv_value(locker.locker_type),
                 _sanitize_csv_value(locker.status.value),
             ]
         )

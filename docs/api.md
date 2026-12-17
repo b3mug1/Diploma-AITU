@@ -66,6 +66,7 @@ Generated from the FastAPI schema (`app.openapi()`), grouped by area. Every path
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/notifications` | List Notifications |
+| GET | `/notifications/unread-count` | Number of unread notifications of the current user (`{"count": n}`) |
 | POST | `/notifications/{notification_id}/read` | Read Notification |
 
 ## Student profile
@@ -91,3 +92,24 @@ Generated from the FastAPI schema (`app.openapi()`), grouped by area. Every path
 |---|---|---|
 | GET | `/health` | Health |
 | GET | `/health/ready` | Readiness |
+
+## Search and total counts in lists
+
+`GET /assignments` and `GET /repairs` accept an optional `q` search parameter
+(case-insensitive, literal match; max 100 characters). Assignments match student
+code/name and locker number/location; repairs match description, resolution and
+locker number/location. Both lists return the same JSON array as before and add
+an `X-Total-Count` response header with the number of rows matching all filters
+(including `q`) before `offset`/`limit`. Visibility rules apply first, so students
+and technicians only count their own records. Existing clients that ignore the
+header are unaffected.
+
+## Reassigning repairs
+
+`POST /repairs/{repair_id}/assign` accepts requests in `open` and `assigned`
+status. A request in `in_progress` can also be reassigned, but only when its
+current technician is deactivated (`is_active=false`); its status is then reset
+to `assigned`, the audit event records the `before`/`after` snapshots, and the new
+technician and the reporting student are notified. An `in_progress` request of an
+active technician still returns 409. Deactivating a user does not change their
+repairs automatically.

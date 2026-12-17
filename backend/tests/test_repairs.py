@@ -142,3 +142,43 @@ def test_student_assignments_are_scoped(client, admin, workflow):
     assert len(client.get(API + "/assignments", headers=student).json()) == 1
     assert client.get(API + "/assignments", headers=other).json() == []
     assert client.get(API + "/assignments", headers=tech).status_code == 403
+
+
+def test_in_progress_repair_reassigned_only_from_deactivated_technician(client, admin, workflow):
+    student, _, tech_id, tech, _, locker, _ = workflow
+    new_id, new_tech = account(client, admin, "replacement-tech", "technician")
+    repair = client.post(
+        API + "/repairs", headers=student, json={"locker_id": locker, "description": "Jammed"}
+    ).json()
+    rid = repair["id"]
+    assert (
+        client.post(
+            f"{API}/repairs/{rid}/assign", headers=admin, json={"technician_id": tech_id}
+        ).status_code
+        == 200
+    )
+    started = client.patch(
+        f"{API}/repairs/{rid}/status", headers=tech, json={"status": "in_progress"}
+    )
+    assert started.status_code == 200, started.text
+
+    # Active technician: still rejected.
+    blocked = client.post(
+        f"{API}/repairs/{rid}/assign", headers=admin, json={"technician_id": new_id}
+    )
+    assert blocked.status_code == 409
+
+    # Deactivated technician: reassignment is allowed and resets the status.
+    assert client.post(f"{API}/users/{tech_id}/deactivate", headers=admin).status_code == 200
+    moved = client.post(
+        f"{API}/repairs/{rid}/assign", headers=admin, json={"technician_id": new_id}
+    )
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["status"] == "assigned"
+    assert moved.json()["technician_id"] == new_id
+    assert client.get(f"{API}/repairs/{rid}", headers=new_tech).status_code == 200
+    unread = client.get(API + "/notifications?unread_only=true", headers=new_tech).json()
+    assert any("assigned to you" in item["message"] for item in unread)
+    events = client.get(API + "/admin/audit-events?action=repair.assigned", headers=admin).json()
+    latest = events[0]
+    assert str(latest["before"]).count("in_progress") and str(latest["after"]).count("assigned")
