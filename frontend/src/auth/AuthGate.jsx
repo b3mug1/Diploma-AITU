@@ -5,9 +5,24 @@ import { Logo } from '../ui/Logo';
 import { useReveal } from '../ui/motion';
 import { serverText, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
-import { Aurora } from './Aurora';
+import { CampusScene } from './CampusScene';
 
-const DARK_THEME = '#05070d';
+const SIGNIN_THEME = '#565895';
+
+function SignInPanel({ children, pageRef, checking = false }) {
+  return (
+    <main className="signin" ref={pageRef} aria-busy={checking || undefined}>
+      <CampusScene />
+      <section className="signin-panel" data-reveal>
+        <div className="signin-top">
+          <p className="signin-brand"><Logo size={40} />Lockera</p>
+          {!checking && <LanguageSwitch />}
+        </div>
+        {children}
+      </section>
+    </main>
+  );
+}
 
 // No answer, a timeout or a gateway error: the browser's own text would not help the user.
 function loginError(error) {
@@ -33,7 +48,7 @@ export function AuthGate({ children }) {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (signedIn || !meta) return undefined;
     const previous = meta.content;
-    meta.content = DARK_THEME;
+    meta.content = SIGNIN_THEME;
     return () => { meta.content = previous; };
   }, [signedIn]);
 
@@ -108,46 +123,52 @@ export function AuthGate({ children }) {
 
   if (checking) {
     return (
-      <main className="signin" aria-busy="true">
-        <Aurora />
-        <section className="signin-panel">
-          <p className="signin-brand"><Logo className="signin-symbol" size={44} />Lockera</p>
-          <p role="status">{t('Загружаем…')}</p>
-        </section>
-      </main>
+      <SignInPanel checking>
+        <p role="status">{t('Загружаем…')}</p>
+      </SignInPanel>
     );
   }
 
   return (
-    <main className="signin" ref={page}>
-      <Aurora />
-      <div className="signin-top"><LanguageSwitch /></div>
-      <section className="signin-panel">
-        <p className="signin-brand" data-reveal><Logo className="signin-symbol" size={44} />Lockera</p>
-        <h1 data-reveal>{t('Вход в систему')}</h1>
-        <form onSubmit={login} data-reveal>
-          <div className="signin-field">
-            <label htmlFor="signin-username">{t('Имя пользователя')}</label>
+    <SignInPanel pageRef={page}>
+      <h1>
+        {t('Вход в систему')}
+        <svg className="signin-stars" viewBox="0 0 42 40" aria-hidden="true">
+          <path fill="#ffbb32" d="M16 6C18 17 20 19 30 22C20 24 18 27 16 38C14 27 11 24 2 22C11 19 14 17 16 6Z" />
+          <path fill="#ff8057" d="M33 1Q34 8 41 9Q34 10 33 18Q32 10 25 9Q32 8 33 1Z" />
+        </svg>
+      </h1>
+      <p className="signin-subtitle">{t('Управление шкафчиками в учебных заведениях')}</p>
+      <form onSubmit={login}>
+        <div className="signin-field">
+          <label htmlFor="signin-username">{t('Имя пользователя')}</label>
+          <div className="signin-input">
+            <Icon name="person" size={20} />
             <input id="signin-username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-              required maxLength={64} aria-invalid={error?.field === 'username' || undefined} aria-describedby={error?.field === 'username' ? 'signin-error' : undefined} />
+              placeholder={t('Введите имя пользователя')} required maxLength={64}
+              aria-invalid={error?.field === 'username' || undefined} aria-describedby={error?.field === 'username' ? 'signin-error' : undefined} />
           </div>
-          <div className="signin-field">
-            <label htmlFor="signin-password">{t('Пароль')}</label>
-            <div className="signin-password">
-              <input id="signin-password" name="password" type={passwordShown ? 'text' : 'password'} autoComplete="current-password"
-                autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={128} />
-              <button type="button" aria-label={passwordShown ? t('Скрыть пароль') : t('Показать пароль')} onClick={() => setPasswordShown((shown) => !shown)}>
-                <Icon name={passwordShown ? 'eyeOff' : 'eye'} size={20} />
-              </button>
-            </div>
+        </div>
+        <div className="signin-field">
+          <label htmlFor="signin-password">{t('Пароль')}</label>
+          <div className="signin-input signin-password">
+            <Icon name="lock" size={20} />
+            <input id="signin-password" name="password" type={passwordShown ? 'text' : 'password'} autoComplete="current-password"
+              placeholder={t('Введите пароль')} autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={128} />
+            <button type="button" aria-label={passwordShown ? t('Скрыть пароль') : t('Показать пароль')} onClick={() => setPasswordShown((shown) => !shown)}>
+              <Icon name={passwordShown ? 'eyeOff' : 'eye'} size={20} />
+            </button>
           </div>
-          <div className={`signin-feedback${error ? ' is-open' : ''}`}>
-            <div>{error && <p key={error.id} id="signin-error" role="alert"><Icon name="alert" size={18} /><span>{serverText(error.text)}</span></p>}</div>
-          </div>
-          <button className="signin-submit" disabled={busy}>{busy ? t('Входим…') : t('Войти')}</button>
-        </form>
-        <p className="signin-help" data-reveal>{t('Нет аккаунта или забыли пароль? Обратитесь к администратору.')}</p>
-      </section>
-    </main>
+        </div>
+        <div className={`signin-feedback${error ? ' is-open' : ''}`}>
+          <div>{error && <p key={error.id} id="signin-error" role="alert"><Icon name="alert" size={18} /><span>{serverText(error.text)}</span></p>}</div>
+        </div>
+        <button className="signin-submit" disabled={busy}>
+          {busy ? t('Входим…') : t('Войти')}
+          {!busy && <Icon name="arrowRight" size={21} />}
+        </button>
+      </form>
+      <p className="signin-help">{t('Нет аккаунта или забыли пароль? Обратитесь к администратору.')}</p>
+    </SignInPanel>
   );
 }

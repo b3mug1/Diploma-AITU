@@ -336,7 +336,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         {[
           [t('Шкафчиков'), data.lockers.length, t('Всего в реестре'), 'lockers', '#1b6ef3'],
           [t('Свободны'), countBy(data.lockers, 'available'), t('Доступны для назначения'), 'check', '#12a150'],
-          [t('Активные назначения'), activeAssignments.length, t('Сейчас используются'), 'assignments', '#0d0e12'],
+          [t('Активные назначения'), activeAssignments.length, t('Сейчас используются'), 'assignments', 'var(--accent-ink)'],
           [t('Заявки в работе'), activeRepairs.length, t('Открытые и назначенные'), 'repairs', '#d97706'],
         ].map(([label, value, hint, icon, tone]) => (
           <article key={label} data-reveal style={{ '--tone': tone }}><div className="stat-label">{label}<span className="stat-icon"><Icon name={icon} /></span></div><strong>{skeleton ? '—' : <CountUp value={value} />}</strong><small>{hint}</small></article>
@@ -360,7 +360,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
               <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}><Icon name="grid" size={16} />{t('Карта')}</button>
             </div>}
             <button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button>
-            {createLabel[tab] && <button disabled={loading || busy} onClick={() => openDialog(tab === 'assignments' ? { type: 'assignments' } : tab)}>+ {createLabel[tab]}</button>}
+            {createLabel[tab] && <button className="submit" disabled={loading || busy} onClick={() => openDialog(tab === 'assignments' ? { type: 'assignments' } : tab)}>+ {createLabel[tab]}</button>}
             {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>{t('Импорт CSV')}</button>}
             {exportPaths[tab] && <button className="secondary" disabled={loading || busy} onClick={() => exportRegistry(tab)}><Icon name="download" size={16} />{t('Экспорт CSV')}</button>}
             {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>{t('Завершить выбранные')}{selected.length > 0 ? ` (${selected.length})` : ''}</button>}

@@ -2,6 +2,55 @@ import { expect, test } from '@playwright/test';
 import { ADMIN, PASSWORD, STUDENT, TECH } from './accounts.mjs';
 import { assignRepair, login, notificationTitles, signIn } from './helpers.mjs';
 
+test('sign-in motion can pause and respects the device preference', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const movements = ['.tail-tip', '.tabby-eye', '.tabby-near-ear', '.tabby-far-ear'].map((selector) => page.locator(selector));
+  const clouds = page.locator('.campus-clouds');
+  const cloudState = () => clouds.evaluate((node) => getComputedStyle(node, '::before').animationPlayState);
+  await page.locator('#signin-username').fill('student');
+  await page.getByRole('button', { name: 'Приостановить анимацию' }).click();
+  for (const part of movements) await expect(part).toHaveCSS('animation-play-state', 'paused');
+  expect(await cloudState()).toBe('paused');
+  await page.getByRole('button', { name: 'Возобновить анимацию' }).click();
+  for (const part of movements) await expect(part).toHaveCSS('animation-play-state', 'running');
+  expect(await cloudState()).toBe('running');
+  await expect(page.locator('#signin-username')).toHaveValue('student');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const part of movements) await expect(part).toHaveCSS('animation-name', 'none');
+  await expect(clouds).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Приостановить анимацию' })).toBeHidden();
+});
+
+test('the cat follows the pointer and closes its eye during password entry', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.locator('.splash').waitFor({ state: 'hidden' });
+  const iris = page.locator('.tabby-iris');
+  const gaze = () => iris.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).m41);
+  const head = page.locator('.tabby-head');
+  const turn = () => head.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).b);
+  await page.mouse.move(30, 120);
+  await expect.poll(gaze).toBeLessThan(0);
+  await page.mouse.move(980, 5);
+  await expect.poll(gaze).toBeGreaterThan(0);
+  await expect.poll(turn).toBeLessThan(0);
+  await page.mouse.move(980, 700);
+  await expect.poll(turn).toBeGreaterThan(0);
+  await page.locator('#signin-username').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('synthetic');
+  const eye = page.locator('.tabby-eye');
+  await expect(eye).toHaveCSS('animation-name', 'none');
+  await expect.poll(() => eye.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).d)).toBe(0);
+  await expect(page.locator('.tabby-paw-left')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.tabby-paw-right')).toHaveCSS('opacity', '1');
+  await page.locator('#signin-username').focus();
+  await expect(eye).toHaveCSS('animation-name', 'tabby-blink');
+  await expect(page.locator('.tabby-paws')).toBeHidden();
+});
+
 test('rejects a wrong password and lets an administrator in and out', async ({ page }) => {
   await page.goto('/');
   await page.locator('#signin-username').fill(ADMIN);
