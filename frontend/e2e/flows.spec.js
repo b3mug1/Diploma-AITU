@@ -19,17 +19,15 @@ test('rejects a wrong password and lets an administrator in and out', async ({ p
   await expect(page.locator('#signin-username')).toBeVisible();
 });
 
-test('the student sees the locker and its due date, and a locker link opens the repair form', async ({ page }) => {
+test('the student sees the locker and its due date', async ({ page }) => {
   await signIn(page, STUDENT);
   await expect(page.getByRole('heading', { name: 'E2E-101' })).toBeVisible();
   await expect(page.getByText('Срок до')).toBeVisible();
-  await page.goto('/l/E2E-101');
-  await expect(page.locator('textarea[name="description"]')).toBeVisible();
 });
 
 test('a repair goes from the student through the administrator and technician back to the student', async ({ page, browser }) => {
   await signIn(page, STUDENT);
-  await page.goto('/l/E2E-101');
+  await page.getByRole('button', { name: 'Заполнить заявку' }).first().click();
   await page.locator('textarea[name="description"]').fill('Synthetic broken hinge');
   await page.getByRole('button', { name: 'Отправить заявку' }).click();
   await page.getByRole('button', { name: 'Мои заявки' }).first().click();
@@ -50,14 +48,9 @@ test('a repair goes from the student through the administrator and technician ba
   await expect.poll(() => notificationTitles(STUDENT)).toContain('Repair status changed');
 });
 
-test('an administrator finds a locker through its QR link and cannot be reached by other roles', async ({ page }) => {
-  await signIn(page, ADMIN);
-  await page.goto('/l/E2E-102');
-  await expect(page.getByText('Найден шкафчик E2E-102')).toBeVisible();
-
-  await page.goto('/');
-  await page.evaluate(() => sessionStorage.clear());
+test('a student has no access to administrator screens', async ({ page }) => {
   await signIn(page, STUDENT);
+  await expect(page.getByRole('heading', { name: 'E2E-101' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Студенты' })).toHaveCount(0);
 });
 

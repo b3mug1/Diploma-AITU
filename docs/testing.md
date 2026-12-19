@@ -4,8 +4,8 @@
 |---|---|---|---|
 | Backend unit and API | pytest | `backend/tests` | Auth, roles and data isolation, registry, assignments (transfer, bulk end, terms and reminders), repair workflow, CSV import and export, audit snapshots, reports and trends, security hardening. |
 | Database integration | pytest on PostgreSQL | `backend/tests/test_postgres*.py`, `test_migrations.py` | Migrations, races between concurrent requests, search. Runs when `TEST_DATABASE_URL` is set; uses a separate schema. |
-| Frontend components | Vitest, React Testing Library | `frontend/src/**/*.test.jsx` | Dashboards of the three roles, reports, notifications, API client, i18n completeness (every Russian text has Kazakh and English), theme, QR encode/decode. |
-| End-to-end | Playwright | `frontend/e2e` | Real browser against a real API and a throw-away database: sign-in, role access, the complete repair flow across three accounts, QR link, theme persistence. |
+| Frontend components | Vitest, React Testing Library | `frontend/src/**/*.test.jsx` | Dashboards of the three roles, reports, notifications, API client, i18n completeness (every Russian text has Kazakh and English), theme. |
+| End-to-end | Playwright | `frontend/e2e` | Real browser against a real API and a throw-away database: sign-in, role access, the complete repair flow across three accounts, theme persistence. |
 | Load | Python script | `backend/loadtest/run.py` | Concurrent reads of the main administrator endpoints; reports requests per second and latency percentiles. |
 | Static checks | ruff, `alembic check` | backend | Lint, formatting, models match migrations. |
 
@@ -45,9 +45,9 @@ In GitHub Actions the `e2e` job of `verify.yml` runs the same command on every p
 Scenarios in `frontend/e2e/flows.spec.js`:
 
 1. A wrong password is rejected; the administrator signs in and out.
-2. A student sees the locker and its due date; a locker link opens the repair form.
+2. A student sees the locker and its due date; the repair can be reported from the locker card.
 3. A repair request travels from the student, via the administrator's assignment, to the technician who starts and resolves it; the student receives a notification.
-4. The administrator opens a locker through its QR link; a student has no access to administrator screens.
+4. A student has no access to administrator screens.
 5. The chosen theme survives a reload.
 
 ### Load test
@@ -63,4 +63,4 @@ Example on a development laptop (one uvicorn process, SQLite, 40 lockers, 21 ass
 
 ## What is not covered
 
-Real camera scanning (it needs a phone, HTTPS and a printed sticker, so it is checked by hand), email or push delivery (does not exist), and visual regression.
+Email or push delivery (does not exist), and visual regression.

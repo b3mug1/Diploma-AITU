@@ -147,16 +147,6 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
     [repairs],
   );
   const reportableAssignments = activeAssignments.filter((item) => !lockersWithOpenReports.has(item.locker_id));
-  function scanCode(code) {
-    setTab('home');
-    const mine = activeAssignments.find((item) => lockers[item.locker_id]?.locker_number?.toLowerCase() === code.toLowerCase());
-    setError('');
-    setNotice('');
-    if (!mine) { setError(t('Шкафчик «{code}» не закреплён за вами', { code })); return; }
-    if (lockersWithOpenReports.has(mine.locker_id)) { setNotice(t('По шкафчику {code} уже есть открытая заявка', { code })); return; }
-    openDialog({ type: 'report', lockerId: mine.locker_id });
-  }
-
   const navigation = [
     { id: 'home', label: t('Мой шкафчик'), icon: 'lockers' },
     { id: 'requests', label: t('Мои заявки'), icon: 'repairs' },
@@ -173,7 +163,6 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
       greeting={tab === 'home'}
       subtitle={workflowTab && (loading ? t('Загружаем ваши данные…') : t('Активных шкафчиков: {lockers}. Открытых заявок: {repairs}.', { lockers: activeAssignments.length, repairs: lockersWithOpenReports.size }))}
       navigation={navigation} activeTab={tab} onTabChange={changeTab}
-      onScanCode={scanCode} scanReady={!loading}
     >
       <Feedback error={tab === 'profile' ? profileError : workflowTab ? error : ''} notice={notice} />
       <div ref={page}>
@@ -277,7 +266,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
       </section>}
       </div>
       {dialog?.type === 'report' && <ReportRepairDialog
-        assignments={reportableAssignments} lockers={lockers} initialLockerId={dialog.lockerId} busy={busy} error={dialogError}
+        assignments={reportableAssignments} lockers={lockers} busy={busy} error={dialogError}
         onClose={() => setDialog(null)} onSubmit={submitRepair}
       />}
       {dialog && dialog.type !== 'report' && <StudentActionDialog
@@ -334,7 +323,7 @@ function StudentActionDialog({ type, busy, error, onClose, onSubmit }) {
   );
 }
 
-function ReportRepairDialog({ assignments, lockers, initialLockerId, busy, error, onClose, onSubmit }) {
+function ReportRepairDialog({ assignments, lockers, busy, error, onClose, onSubmit }) {
   const modal = useRef(null);
 
   useEffect(() => {
@@ -352,7 +341,7 @@ function ReportRepairDialog({ assignments, lockers, initialLockerId, busy, error
         if (!busy) onSubmit(Object.fromEntries(new FormData(event.currentTarget)));
       }}>
         <label>{t('Шкафчик')}
-          <select name="locker_id" required disabled={busy} defaultValue={initialLockerId ? String(initialLockerId) : assignments.length === 1 ? String(assignments[0].locker_id) : ''}>
+          <select name="locker_id" required disabled={busy} defaultValue={assignments.length === 1 ? String(assignments[0].locker_id) : ''}>
             <option value="" disabled>{t('Выберите шкафчик')}</option>
             {assignments.map((assignment) => <option key={assignment.id} value={assignment.locker_id}>{lockers[assignment.locker_id]?.locker_number || `#${assignment.locker_id}`} · {lockers[assignment.locker_id]?.location || t('Расположение не указано')}</option>)}
           </select>

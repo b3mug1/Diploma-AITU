@@ -144,15 +144,6 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
     return (order[a.status] ?? 4) - (order[b.status] ?? 4) || new Date(b.created_at) - new Date(a.created_at);
   });
 
-  function scanCode(code) {
-    const mine = repairs.some((item) => lockers[item.locker_id]?.locker_number?.toLowerCase() === code.toLowerCase());
-    setTab('queue');
-    setStatusTab('all');
-    setSearch(mine ? code : '');
-    setNotice('');
-    setError(mine ? '' : t('По шкафчику «{code}» у вас нет заявок', { code }));
-  }
-
   const query = search.trim().toLowerCase();
   const filteredRepairs = sortedRepairs.filter((item) => {
     if (statusTab === 'waiting' && item.status !== 'assigned') return false;
@@ -201,7 +192,6 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
       title={t(navigation.find((item) => item.id === tab).label)}
       subtitle={tab === 'queue' ? t('Просматривайте назначенные заявки и фиксируйте результат ремонта.') : t('Ваши завершённые заявки и реакция студентов.')}
       navigation={navigation} activeTab={tab} onTabChange={setTab}
-      onScanCode={scanCode} scanReady={!loading}
     >
       <Feedback error={error} notice={notice} />
       <div ref={page}>
