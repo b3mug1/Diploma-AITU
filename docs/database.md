@@ -26,7 +26,7 @@ erDiagram
         int id PK
         string locker_number UK
         string location
-        string block "C1, C2 or C3"
+        string block "building name, free text"
         int floor
         string locker_type "4 types"
         string status "available, occupied, maintenance, out_of_service"

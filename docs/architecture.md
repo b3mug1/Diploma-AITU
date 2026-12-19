@@ -1,6 +1,6 @@
 # Architecture
 
-Lockera (Diploma-AITU) is a web system for lockers, assignments and repair requests of the university. This page describes the parts of the system and how they talk to each other.
+Lockera (Diploma-AITU) is a web system for lockers, assignments and repair requests in an educational institution: a school, college or university. This page describes the parts of the system and how they talk to each other.
 
 ## Components
 

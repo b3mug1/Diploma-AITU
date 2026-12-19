@@ -65,8 +65,8 @@ const queueTabs = [
 ];
 
 function lockerZone(locker) {
-  if (locker?.block && locker?.floor) {
-    return `${t('Корпус {block}', { block: locker.block })} · ${t('{floor} этаж', { floor: locker.floor })}`;
+  if (locker?.block && (locker.floor ?? null) !== null) {
+    return `${locker.block} · ${t('{floor} этаж', { floor: locker.floor })}`;
   }
   return locker?.location || t('Расположение не указано');
 }

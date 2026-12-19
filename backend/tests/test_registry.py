@@ -168,14 +168,14 @@ def test_locker_location_type_and_shared_capacity(client, admin, locker_type):
         {"locker_number": "INCOMPLETE-CAMPUS", "block": "C1"},
         {
             "locker_number": "INVALID-BLOCK",
-            "block": "C4",
+            "block": "x" * 65,
             "floor": 1,
             "locker_type": "small_single_key",
         },
         {
             "locker_number": "INVALID-FLOOR",
             "block": "C1",
-            "floor": 4,
+            "floor": 101,
             "locker_type": "small_single_key",
         },
         {"locker_number": "INVALID-TYPE", "block": "C1", "floor": 1, "locker_type": "unknown"},

@@ -187,8 +187,8 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
                   <p>{locker?.location || t('Расположение не указано')}</p>
                 </div>
                 <dl>
-                  {locker?.block && <div><dt>{t('Корпус')}</dt><dd>{locker.block}</dd></div>}
-                  {locker?.floor && <div><dt>{t('Этаж')}</dt><dd>{locker.floor}</dd></div>}
+                  {locker?.block && <div><dt>{t('Здание')}</dt><dd>{locker.block}</dd></div>}
+                  {(locker?.floor ?? null) !== null && <div><dt>{t('Этаж')}</dt><dd>{locker.floor}</dd></div>}
                   <div><dt>{t('Назначен')}</dt><dd>{formatDate(item.started_at)}</dd></div>
                   {item.due_date && <div><dt>{t('Срок до')}</dt><dd>{formatDay(item.due_date)}</dd></div>}
                 </dl>

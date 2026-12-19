@@ -129,8 +129,8 @@ describe('TechnicianDashboard', () => {
 
     render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
     expect(await screen.findByText('A-01')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Корпус C1/ })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Корпус C2/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /C1 · 1 этаж/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /C2 · 2 этаж/ })).toBeTruthy();
     expect(screen.getByText('Студент вернул заявку: проблема осталась')).toBeTruthy();
     expect(screen.getByText('Проблема осталась: замок не закрывается')).toBeTruthy();
   });

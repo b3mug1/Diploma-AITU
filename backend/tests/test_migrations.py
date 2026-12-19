@@ -64,6 +64,15 @@ def test_upgrade_downgrade_and_legacy_data(tmp_path, legacy):
     assert feedback_columns <= {
         column["name"] for column in inspect(engine).get_columns("repair_requests")
     }
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE lockers SET block = 'C1' WHERE locker_number = 'LEGACY1'"))
+    migrate(url, "downgrade", "0006")
+    migrate(url, "upgrade", "head")
+    with engine.connect() as connection:
+        blocks = connection.execute(
+            text("SELECT block FROM lockers ORDER BY locker_number")
+        ).scalars()
+        assert list(blocks) == ["C1", None]
     migrate(url, "downgrade", "0005")
     assert feedback_columns.isdisjoint(
         column["name"] for column in inspect(engine).get_columns("repair_requests")

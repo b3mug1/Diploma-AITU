@@ -152,7 +152,7 @@ export function DashboardShell({
         </header>
         <section className="heading">
           <h1>{greeting && !insightTab ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
-          <p>{insightTab ? t('События и обновления университетского пространства.') : subtitle}</p>
+          <p>{insightTab ? t('События и обновления по шкафчикам.') : subtitle}</p>
         </section>
         <div ref={content} className="content" key={insightTab || 'main'}>
         {allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />

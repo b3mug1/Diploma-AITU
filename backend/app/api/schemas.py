@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.db.models import LockerBlock, LockerStatus, LockerType, RepairStatus, Role
+from app.db.models import LockerStatus, LockerType, RepairStatus, Role
 from app.services.terms import academic_year_end
 
 
@@ -43,8 +43,8 @@ class LockerCreate(RegistryInput):
     model_config = ConfigDict(str_strip_whitespace=True)
     locker_number: str = Field(min_length=1, max_length=64)
     location: str | None = Field(default=None, max_length=200)
-    block: LockerBlock | None = None
-    floor: int | None = Field(default=None, ge=1, le=3)
+    block: str | None = Field(default=None, min_length=1, max_length=64)
+    floor: int | None = Field(default=None, ge=-5, le=100)
     locker_type: LockerType | None = None
 
     @model_validator(mode="after")
@@ -67,7 +67,7 @@ class LockerRead(BaseModel):
     id: int
     locker_number: str
     location: str | None
-    block: LockerBlock | None
+    block: str | None
     floor: int | None
     locker_type: LockerType | None
     status: LockerStatus
@@ -312,6 +312,6 @@ class StudentUpdate(RegistryUpdate):
 class LockerUpdate(RegistryUpdate):
     locker_number: str | None = Field(default=None, min_length=1, max_length=64)
     location: str | None = Field(default=None, max_length=200)
-    block: LockerBlock | None = None
-    floor: int | None = Field(default=None, ge=1, le=3)
+    block: str | None = Field(default=None, min_length=1, max_length=64)
+    floor: int | None = Field(default=None, ge=-5, le=100)
     locker_type: LockerType | None = None

@@ -18,8 +18,6 @@ const tabs = [
 ];
 
 const roleNames = { admin: 'Администратор', student: 'Студент', technician: 'Техник' };
-const lockerBlocks = ['C1', 'C2', 'C3'];
-const lockerFloors = [1, 2, 3];
 const lockerTypes = [
   { value: 'small_single_key', label: 'Малый, личный, ключ' },
   { value: 'medium_shared_key', label: 'Средний, общий, ключ (до 2 студентов)' },
@@ -64,8 +62,8 @@ function readFileText(file) {
 
 function lockerLocation(location, block, floor, lockerType) {
   const parts = [location || t('Расположение не указано')];
-  if (block) parts.push(t('Корпус {block}', { block }));
-  if (floor) parts.push(t('{floor} этаж', { floor }));
+  if (block) parts.push(block);
+  if (floor !== null && floor !== undefined) parts.push(t('{floor} этаж', { floor }));
   if (lockerType) parts.push(t(lockerTypeNames[lockerType] || lockerType));
   return parts.join(' · ');
 }
@@ -158,14 +156,14 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       locker_number: values.locker_number.trim(),
       location: values.location.trim() || null,
     };
-    const details = [values.block, values.floor, values.locker_type];
+    const details = [values.block.trim(), values.floor, values.locker_type];
     const hasDetails = details.some(Boolean);
     if (hasDetails && !details.every(Boolean)) {
-      setError(t('Корпус, этаж и тип шкафчика указываются вместе.'));
+      setError(t('Здание, этаж и тип шкафчика указываются вместе.'));
       return null;
     }
     if (hasDetails) {
-      body.block = values.block;
+      body.block = values.block.trim();
       body.floor = Number(values.floor);
       body.locker_type = values.locker_type;
     } else if (editing) {
@@ -405,19 +403,21 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   );
 }
 
-function LockerFields({ locker = {} }) {
+function LockerFields({ locker = {}, buildings = [] }) {
   return <>
     <label>{t('Номер шкафчика')}<input name="locker_number" required maxLength={64} defaultValue={locker.locker_number || ''} placeholder={t('Например, A-101')} /></label>
-    <label>{t('Расположение')}<input name="location" maxLength={200} defaultValue={locker.location || ''} placeholder={t('Корпус A, 1 этаж')} /></label>
-    <label>{t('Корпус')}<select name="block" defaultValue={locker.block || ''}><option value="">{t('Не указан')}</option>{lockerBlocks.map((block) => <option key={block} value={block}>{block}</option>)}</select></label>
-    <label>{t('Этаж')}<select name="floor" defaultValue={locker.floor ?? ''}><option value="">{t('Не указан')}</option>{lockerFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}</select></label>
+    <label>{t('Расположение')}<input name="location" maxLength={200} defaultValue={locker.location || ''} placeholder={t('Например, у главного входа')} /></label>
+    <label>{t('Здание или корпус')}<input name="block" list="building-names" maxLength={64} defaultValue={locker.block || ''} placeholder={t('Например, главное здание')} /></label>
+    <datalist id="building-names">{buildings.map((name) => <option key={name} value={name} />)}</datalist>
+    <label>{t('Этаж')}<input name="floor" type="number" min={-5} max={100} step={1} defaultValue={locker.floor ?? ''} /></label>
     <label>{t('Тип шкафчика')}<select name="locker_type" defaultValue={locker.locker_type || ''}><option value="">{t('Не указан')}</option>{lockerTypes.map((type) => <option key={type.value} value={type.value}>{t(type.label)}</option>)}</select></label>
-    <p className="form-hint">{t('Корпус, этаж и тип указываются вместе либо не указываются вовсе. Общие шкафчики вмещают до двух студентов.')}</p>
+    <p className="form-hint">{t('Здание, этаж и тип указываются вместе либо не указываются вовсе. Общие шкафчики вмещают до двух студентов.')}</p>
   </>;
 }
 
 function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, busy, error, importErrors, onClose, onSubmit }) {
   const [role, setRole] = useState('student');
+  const buildingNames = [...new Set(data.lockers.map((item) => item.block).filter(Boolean))].sort();
   const [studentQuery, setStudentQuery] = useState('');
   const isRepair = typeof dialog === 'object';
   const query = studentQuery.trim().toLowerCase();
@@ -451,8 +451,8 @@ function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, 
         <div className="modal-head"><h2 id="dialog-title">{title}</h2><button type="button" className="secondary close-button" aria-label={t('Закрыть')} onClick={onClose}>×</button></div>
         <form onSubmit={onSubmit}>
           {error && <p className="alert" role="alert">{serverText(error)}</p>}
-          {dialog === 'lockers' && <LockerFields />}
-          {dialog?.type === 'edit-locker' && <LockerFields locker={dialog.locker} />}
+          {dialog === 'lockers' && <LockerFields buildings={buildingNames} />}
+          {dialog?.type === 'edit-locker' && <LockerFields locker={dialog.locker} buildings={buildingNames} />}
           {dialog === 'students' && <><label>{t('ФИО студента')}<input name="full_name" required maxLength={200} /></label><label>{t('Код студента')}<input name="student_code" required maxLength={64} /></label></>}
           {dialog?.type === 'edit-student' && <><label>{t('ФИО студента')}<input name="full_name" required maxLength={200} defaultValue={dialog.student.full_name} /></label><label>{t('Код студента')}<input name="student_code" required maxLength={64} defaultValue={dialog.student.student_code} /></label></>}
           {dialog?.type === 'assignments' && <>
