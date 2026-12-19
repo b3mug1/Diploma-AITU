@@ -93,7 +93,10 @@ export function DashboardShell({
   return (
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
-        <a className="brand" href="/" aria-label="Lockera"><Logo className="brand-mark" size={44} /><span>Lockera</span></a>
+        <a className="brand" href="/" aria-label="Lockera">
+          <Logo className="brand-mark" size={44} />
+          <span>Lockera<small>{t(roleNames[user.role] || user.role)}</small></span>
+        </a>
         <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>
           {sections.slice(0, hasMore ? PRIMARY_SECTIONS : undefined).map((item) => (
             <button
@@ -133,27 +136,29 @@ export function DashboardShell({
         </button>
       </aside>
       <main>
-        <header className="topbar">
-          <div className="account" ref={menu}>
-            <button type="button" className="avatar" aria-label={t('Меню аккаунта')} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
-            {menuOpen && <div className="account-menu">
-              <p><b>{user.username}</b><small>{t(roleNames[user.role] || user.role)}</small></p>
-              <ThemeToggle className="menu-item menu-theme" withLabel />
-              <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />{t('Сменить пароль')}</button>
-              <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
-            </div>}
+        <header className="workspace-header">
+          <div className="topbar">
+            <div className="account" ref={menu}>
+              <button type="button" className="avatar" aria-label={t('Меню аккаунта')} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>{user.username.slice(0, 1).toUpperCase()}</button>
+              {menuOpen && <div className="account-menu">
+                <p><b>{user.username}</b><small>{t(roleNames[user.role] || user.role)}</small></p>
+                <ThemeToggle className="menu-item menu-theme" withLabel />
+                <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); setPasswordOpen(true); }}><Icon name="key" />{t('Сменить пароль')}</button>
+                <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
+              </div>}
+            </div>
+            <span className="topbar-title" aria-hidden="true">Lockera</span>
+            <LanguageSwitch />
+            <ThemeToggle className="round-button topbar-theme" />
+            <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
+              <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
+            </button>
           </div>
-          <span className="topbar-title" aria-hidden="true">Lockera</span>
-          <LanguageSwitch />
-          <ThemeToggle className="round-button topbar-theme" />
-          <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
-            <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
-          </button>
+          <div className="heading">
+            <h1>{greeting && !insightTab ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
+            <p>{insightTab ? t('События и обновления по шкафчикам.') : subtitle}</p>
+          </div>
         </header>
-        <section className="heading">
-          <h1>{greeting && !insightTab ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
-          <p>{insightTab ? t('События и обновления по шкафчикам.') : subtitle}</p>
-        </section>
         <div ref={content} className="content" key={insightTab || 'main'}>
         {allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />
           : allowedInsightTab === 'audit' && user.role === 'admin' ? <AuditPanel />
