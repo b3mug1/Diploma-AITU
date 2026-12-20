@@ -61,7 +61,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
         const deadline = Date.parse(item.feedback_until);
         return deadline > current ? Math.min(earliest, deadline) : earliest;
       }, Infinity);
-      if (Number.isFinite(next)) timer = setTimeout(updateClock, next - current);
+      if (Number.isFinite(next)) timer = setTimeout(updateClock, Math.min(next - current, 60000));
     }
     updateClock();
     return () => clearTimeout(timer);
@@ -231,7 +231,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
           {item.confirmed_at && <p className="student-actions">{t('Вы подтвердили ремонт')}</p>}
           {item.status === 'resolved' && !item.confirmed_at && Date.parse(item.feedback_until) > now && <div className="student-action-panel">
             <p><strong>{t('Ремонт выполнен: подтвердите результат')}</strong></p>
-            <p>{t('Ответьте до {date}.', { date: formatDate(item.feedback_until) })}</p>
+            <p>{t('Ответьте до {date}.', { date: formatDate(item.feedback_until) })} {t('Осталось {time}.', { time: remainingText(Date.parse(item.feedback_until) - now) })}</p>
             <div className="student-actions">
               <button type="button" disabled={busy} onClick={() => submitStudentAction('fixed', item.id)}>{t('Исправлено')}</button>
               <button type="button" className="secondary" disabled={busy} onClick={() => openDialog({ type: 'reopen', id: item.id })}>{t('Проблема осталась')}</button>
@@ -276,6 +276,13 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
       />}
     </DashboardShell>
   );
+}
+
+// Rounds up so the student never sees "0 h" while time is still left.
+function remainingText(ms) {
+  const hours = Math.max(1, Math.ceil(ms / 3600000));
+  if (hours >= 24) return t('{days} дн.', { days: Math.ceil(hours / 24) });
+  return t('{hours} ч.', { hours });
 }
 
 function StudentActionDialog({ type, busy, error, onClose, onSubmit }) {

@@ -148,6 +148,13 @@ describe('StudentDashboard', () => {
     expect(screen.queryByRole('button', { name: 'Исправлено' })).toBeNull();
   });
 
+  it('shows the time left to confirm a repair in hours when under a day', async () => {
+    const soon = { ...resolvedRepair, feedback_until: new Date(Date.now() + 5 * 3600000).toISOString() };
+    const user = setup([soon]);
+    await user.click(screen.getByRole('button', { name: 'Мои заявки' }));
+    expect(await screen.findByText(/Осталось 5 ч\./)).toBeTruthy();
+  });
+
   it('requires a comment before reopening a repair and shows the saved comment', async () => {
     const comment = 'The door still jams';
     const user = setup([resolvedRepair], vi.fn().mockResolvedValue({

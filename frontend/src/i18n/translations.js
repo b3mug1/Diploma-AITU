@@ -293,6 +293,8 @@ export const translations = {
   'Заявка отменена.': ['Өтінімнен бас тартылды.', 'Request cancelled.'],
   'Ремонт выполнен: подтвердите результат': ['Жөндеу аяқталды: нәтижесін растаңыз', 'Repair completed: confirm the result'],
   'Ответьте до {date}.': ['{date} дейін жауап беріңіз.', 'Respond by {date}.'],
+  'Осталось {time}.': ['Қалды: {time}.', 'Time left: {time}.'],
+  '{hours} ч.': ['{hours} сағ.', '{hours} h'],
   'Исправлено': ['Жөнделді', 'Fixed'],
   'Проблема осталась': ['Ақау жойылмады', 'Problem remains'],
   'Что осталось неисправным?': ['Қандай ақау қалды?', 'What is still wrong?'],
