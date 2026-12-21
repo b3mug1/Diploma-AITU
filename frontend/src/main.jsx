@@ -5,6 +5,8 @@ import { AuthGate } from './auth/AuthGate';
 import { StudentDashboard } from './dashboards/StudentDashboard';
 import { TechnicianDashboard } from './dashboards/TechnicianDashboard';
 import { Splash } from './ui/Splash';
+import { NotFound } from './ui/NotFound';
+import { isKnownPath, usePathname } from './routing';
 import './ui/theme';
 import './styles/styles.css';
 import { t, useLanguage } from './i18n/i18n';
@@ -19,6 +21,9 @@ function App({ user, onLogout, loggingOut }) {
 
 function Root() {
   useLanguage();
+  const pathname = usePathname();
+  // An address no role has a page for: answer 404 without asking to sign in.
+  if (!isKnownPath(pathname)) return <NotFound standalone />;
   return <><Splash /><AuthGate>{(auth) => <App {...auth} />}</AuthGate></>;
 }
 

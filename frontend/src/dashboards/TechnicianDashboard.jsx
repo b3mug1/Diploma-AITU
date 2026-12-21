@@ -7,6 +7,7 @@ import { CountUp, useReveal, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
 import { CardsSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
+import { useRouteTab } from '../routing';
 
 const navigation = [
   { id: 'queue', label: 'Очередь ремонта', icon: 'repairs' },
@@ -80,7 +81,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
   const [notice, setNotice] = useState('');
   const [resolving, setResolving] = useState(null);
   const [resolutionText, setResolutionText] = useState('');
-  const [tab, setTab] = useState('queue');
+  const [tab, setTab] = useRouteTab(navigation.map((item) => item.id), 'queue');
   const [period, setPeriod] = useState('week');
   const [statusTab, setStatusTab] = useState('all');
   const [search, setSearch] = useState('');

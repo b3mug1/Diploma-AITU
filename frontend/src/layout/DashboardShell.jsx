@@ -12,6 +12,8 @@ import { useTableLabels } from '../ui/tableLabels';
 import { dateText, dayText, serverText, statusName, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { NotFound } from '../ui/NotFound';
+import { navigate, pathSection, usePathname } from '../routing';
 
 // Phones show this many sections in the bottom bar; the rest open with «Ещё».
 const PRIMARY_SECTIONS = 4;
@@ -42,7 +44,6 @@ export function DashboardShell({
   children,
 }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [insightTab, setInsightTab] = useState(null);
   const [unread, setUnread] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -72,12 +73,16 @@ export function DashboardShell({
     return () => { active = false; window.removeEventListener('notifications-changed', refresh); };
   }, [user.id]);
   const extraNavigation = insightNavigation(user.role);
-  const allowedInsightTab = extraNavigation.some(item => item.id === insightTab) ? insightTab : null;
-  const visibleTitle = t(extraNavigation.find(item => item.id === insightTab)?.label) || title;
-  const content = useReveal(insightTab || activeTab);
-  const app = useTableLabels();
   const sections = [...navigation, ...extraNavigation];
-  const current = insightTab || activeTab;
+  const section = pathSection(usePathname());
+  // A section of another role, or a nested path, has no page here.
+  const notFound = section !== '' && !sections.some(item => item.id === section);
+  const insightTab = extraNavigation.some(item => item.id === section) ? section : null;
+  const allowedInsightTab = insightTab;
+  const visibleTitle = notFound ? t('Страница не найдена') : t(extraNavigation.find(item => item.id === insightTab)?.label) || title;
+  const content = useReveal(notFound ? 'not-found' : insightTab || activeTab);
+  const app = useTableLabels();
+  const current = notFound ? null : insightTab || activeTab;
   const hasMore = sections.length > PRIMARY_SECTIONS;
   const hiddenIsCurrent = hasMore && sections.findIndex(item => item.id === current) >= PRIMARY_SECTIONS;
   function toggleCollapsed() {
@@ -87,8 +92,9 @@ export function DashboardShell({
   }
   function open(id) {
     setMoreOpen(false);
-    if (extraNavigation.some(extra => extra.id === id)) setInsightTab(id);
-    else { setInsightTab(null); onTabChange?.(id); }
+    if (extraNavigation.some(extra => extra.id === id)) navigate(`/${id}`);
+    else if (onTabChange) onTabChange(id);
+    else navigate(`/${id}`);
   }
   return (
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
@@ -155,12 +161,13 @@ export function DashboardShell({
             </button>
           </div>
           <div className="heading">
-            <h1>{greeting && !insightTab ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
-            <p>{insightTab ? t('События и обновления по шкафчикам.') : subtitle}</p>
+            <h1>{greeting && !insightTab && !notFound ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
+            <p>{notFound ? '' : insightTab ? t('События и обновления по шкафчикам.') : subtitle}</p>
           </div>
         </header>
-        <div ref={content} className="content" key={insightTab || 'main'}>
-        {allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />
+        <div ref={content} className="content" key={notFound ? 'not-found' : insightTab || 'main'}>
+        {notFound ? <NotFound />
+          : allowedInsightTab === 'notifications' ? <NotificationsPanel key={user.id} />
           : allowedInsightTab === 'audit' && user.role === 'admin' ? <AuditPanel />
             : allowedInsightTab === 'reports' && user.role === 'admin' ? <ReportsPanel /> : children}
         </div>

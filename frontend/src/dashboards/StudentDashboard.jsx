@@ -6,6 +6,9 @@ import { useReveal, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
+import { useRouteTab } from '../routing';
+
+const sectionIds = ['home', 'requests', 'profile', 'guide'];
 
 export function StudentDashboard({ user, onLogout, loggingOut }) {
   const [assignments, setAssignments] = useState([]);
@@ -21,7 +24,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
   const [profileError, setProfileError] = useState('');
   const [dialog, setDialog] = useState(null);
   const [dialogError, setDialogError] = useState('');
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useRouteTab(sectionIds, 'home');
   const [now, setNow] = useState(Date.now);
   const skeleton = useSkeleton(loading);
 
@@ -79,10 +82,16 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
     }
   }
 
+  // The tab can also change by the address bar or the browser's back button.
+  const shownTab = useRef(tab);
+  useEffect(() => {
+    if (shownTab.current !== tab) setNotice('');
+    shownTab.current = tab;
+    if (tab === 'profile' && !profile && !profileLoading) loadProfile();
+  }, [tab]);
+
   function changeTab(next) {
-    if (next !== tab) setNotice('');
     setTab(next);
-    if (next === 'profile' && !profile && !profileLoading) loadProfile();
   }
 
   function openDialog(next) {

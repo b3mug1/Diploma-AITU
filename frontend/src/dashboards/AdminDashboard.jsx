@@ -8,6 +8,7 @@ import { LockerMap } from '../ui/LockerMap';
 import { CountUp, useSkeleton } from '../ui/motion';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
+import { useRouteTab } from '../routing';
 
 const tabs = [
   { id: 'lockers', label: 'Шкафчики', icon: 'lockers' },
@@ -94,7 +95,7 @@ function lockerLocation(location, block, floor, lockerType) {
 }
 
 export function AdminDashboard({ user, onLogout, loggingOut }) {
-  const [tab, setTab] = useState('lockers');
+  const [tab, setTab] = useRouteTab(tabs.map((item) => item.id), 'lockers');
   const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -108,6 +109,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [view, setView] = useState('table');
   const [page, setPage] = useState(1);
 
+  useEffect(() => { setSearch(''); setSelected([]); }, [tab]);
   useEffect(() => { setPage(1); }, [tab, search, lockerFilter]);
   const skeleton = useSkeleton(loading);
 
@@ -362,7 +364,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       user={user} onLogout={onLogout} loggingOut={loggingOut}
       greeting={tab === 'lockers'}
       title={title} subtitle={t('Администрирование реестров, назначений и заявок на ремонт.')}
-      navigation={tabs} activeTab={tab} onTabChange={(next) => { setTab(next); setSearch(''); setSelected([]); }}
+      navigation={tabs} activeTab={tab} onTabChange={setTab}
     >
       <section className="stats" aria-label={t('Сводка реестра')}>
         {[
