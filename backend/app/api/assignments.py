@@ -151,27 +151,8 @@ def _end_assignments(
     return assignments
 
 
-@router.post(
-    "/assignments",
-    response_model=AssignmentRead,
-    status_code=status.HTTP_201_CREATED,
-    tags=["assignments"],
-)
-def create_assignment(
-    payload: AssignmentCreate, admin: User = Depends(admin_user), db: Session = Depends(get_db)
-) -> Assignment:
-    student = db.get(Student, payload.student_id)
-    if student is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found.")
-
-    locker = db.scalar(
-        select(Locker)
-        .where(Locker.id == payload.locker_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if locker is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Locker not found.")
+def place_student(db: Session, actor: User, student: Student, locker: Locker) -> Assignment:
+    """Assign one student to a locker already locked by the caller; nothing is committed."""
     if locker.status != LockerStatus.AVAILABLE or _has_open_repair(db, locker.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Locker is not available.")
 
@@ -212,7 +193,7 @@ def create_assignment(
     _flush_or_conflict(db, "Locker availability changed; refresh the registry and try again.")
     record_event(
         db,
-        admin,
+        actor,
         "assignment.created",
         "assignment",
         assignment.id,
@@ -229,6 +210,31 @@ def create_assignment(
         "Locker assigned",
         f"Locker {locker.locker_number} has been assigned to you.",
     )
+    return assignment
+
+
+@router.post(
+    "/assignments",
+    response_model=AssignmentRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["assignments"],
+)
+def create_assignment(
+    payload: AssignmentCreate, admin: User = Depends(admin_user), db: Session = Depends(get_db)
+) -> Assignment:
+    student = db.get(Student, payload.student_id)
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found.")
+
+    locker = db.scalar(
+        select(Locker)
+        .where(Locker.id == payload.locker_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if locker is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Locker not found.")
+    assignment = place_student(db, admin, student, locker)
     _commit_or_conflict(db, "Locker availability changed; refresh the registry and try again.")
     db.refresh(assignment)
     return assignment

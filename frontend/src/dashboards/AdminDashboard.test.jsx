@@ -134,6 +134,54 @@ describe('AdminDashboard', () => {
     );
   });
 
+  it('proposes a priority allocation and confirms only the chosen students', async () => {
+    const user = userEvent.setup();
+    mockInitialLists({
+      students: [
+        { id: 2, student_code: 'SYN-01', full_name: 'Student One', benefit_category: 'orphan', gpa: null, is_activist: false },
+        { id: 3, student_code: 'SYN-02', full_name: 'Student Two', benefit_category: null, gpa: 3.9, is_activist: false },
+      ],
+    });
+    const proposal = {
+      gpa_threshold: 3.67, free_places: 2, waiting_students: 2, unplaced_students: 0,
+      proposals: [
+        { student_id: 2, student_code: 'SYN-01', full_name: 'Student One', priority: 1, reason: 'benefit', locker_id: 1, locker_number: 'A-01' },
+        { student_id: 3, student_code: 'SYN-02', full_name: 'Student Two', priority: 2, reason: 'gpa', locker_id: 5, locker_number: 'A-05' },
+      ],
+    };
+    request.mockImplementation(async (path) => (path.startsWith('/allocations/preview') ? proposal : []));
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: /Назначения/ }));
+    await user.click(await screen.findByRole('button', { name: /Распределить по приоритету/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Распределение шкафчиков' });
+    expect(await within(dialog).findByText('1. Льготник')).toBeTruthy();
+    expect(within(dialog).getByText('2. Высокий GPA')).toBeTruthy();
+    expect(request).toHaveBeenCalledWith('/allocations/preview?gpa_threshold=3.67');
+
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Включить Student Two' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Назначить выбранных (1)' }));
+
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/allocations/confirm', {
+      method: 'POST',
+      body: { items: [{ student_id: 2, locker_id: 1 }] },
+    }));
+    expect((await screen.findByRole('status')).textContent).toContain('Назначено студентов: 1.');
+  });
+
+  it('shows the priority data of each student', async () => {
+    const user = userEvent.setup();
+    mockInitialLists({
+      students: [{ id: 2, student_code: 'SYN-01', full_name: 'Student One', benefit_category: 'disability', gpa: 3.5, is_activist: true }],
+    });
+
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    await user.click(await screen.findByRole('button', { name: /Студенты/ }));
+
+    expect(await screen.findByText('Инвалидность · GPA 3.50 · Активный студент')).toBeTruthy();
+  });
+
   it('edits a student through a modal and refreshes the registry', async () => {
     const user = userEvent.setup();
     mockInitialLists();
@@ -156,7 +204,7 @@ describe('AdminDashboard', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/students/2', {
         method: 'PATCH',
-        body: { full_name: 'Student Two', student_code: 'SYN-02' },
+        body: { full_name: 'Student Two', student_code: 'SYN-02', benefit_category: null, gpa: null, is_activist: false },
       }),
     );
     expect(await screen.findByText('Student Two')).toBeTruthy();

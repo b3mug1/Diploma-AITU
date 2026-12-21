@@ -107,4 +107,7 @@ export const serverMessages = [
   ['Input should be less than or equal to {n}', 'Значение не должно быть больше {n}.', 'Мән {n} санынан аспауы керек.'],
   ['Input should be greater than or equal to {n}', 'Значение не должно быть меньше {n}.', 'Мән {n} санынан кем болмауы керек.'],
   ['Input should be {values}', 'Допустимые значения: {values}.', 'Рұқсат етілген мәндер: {values}.'],
+  // Allocation
+  ['A student in the list already has a locker; refresh the proposal.', 'У кого-то из списка уже есть шкафчик — пересчитайте предложение.', 'Тізімдегі біреудің шкафшасы бар — ұсынысты қайта есептеңіз.'],
+  ['Locker availability changed; refresh the proposal and try again.', 'Свободные места изменились — пересчитайте предложение и повторите.', 'Бос орындар өзгерді — ұсынысты қайта есептеп, қайталаңыз.'],
 ];

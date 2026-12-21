@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.db.models import LockerStatus, LockerType, RepairStatus, Role
+from app.db.models import BenefitCategory, LockerStatus, LockerType, RepairStatus, Role
 from app.services.terms import academic_year_end
 
 
@@ -30,6 +30,9 @@ class StudentCreate(RegistryInput):
     model_config = ConfigDict(str_strip_whitespace=True)
     student_code: str = Field(min_length=1, max_length=64)
     full_name: str = Field(min_length=1, max_length=200)
+    benefit_category: BenefitCategory | None = None
+    gpa: float | None = Field(default=None, ge=0, le=4)
+    is_activist: bool = False
 
 
 class StudentRead(StudentCreate):
@@ -298,7 +301,7 @@ class RegistryUpdate(RegistryInput):
         changes = self.model_dump(exclude_unset=True)
         if not changes:
             raise ValueError("Provide at least one field to update")
-        nullable_fields = {"location", "block", "floor", "locker_type"}
+        nullable_fields = {"location", "block", "floor", "locker_type", "benefit_category", "gpa"}
         if any(value is None for key, value in changes.items() if key not in nullable_fields):
             raise ValueError("Required registry fields cannot be null")
         return self
@@ -307,6 +310,9 @@ class RegistryUpdate(RegistryInput):
 class StudentUpdate(RegistryUpdate):
     student_code: str | None = Field(default=None, min_length=1, max_length=64)
     full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    benefit_category: BenefitCategory | None = None
+    gpa: float | None = Field(default=None, ge=0, le=4)
+    is_activist: bool | None = None
 
 
 class LockerUpdate(RegistryUpdate):
@@ -315,3 +321,39 @@ class LockerUpdate(RegistryUpdate):
     block: str | None = Field(default=None, min_length=1, max_length=64)
     floor: int | None = Field(default=None, ge=-5, le=100)
     locker_type: LockerType | None = None
+
+
+class AllocationProposal(BaseModel):
+    student_id: int
+    student_code: str
+    full_name: str
+    priority: int = Field(ge=1, le=4)
+    reason: str
+    locker_id: int
+    locker_number: str
+
+
+class AllocationPreview(BaseModel):
+    gpa_threshold: float
+    free_places: int
+    waiting_students: int
+    unplaced_students: int
+    proposals: list[AllocationProposal]
+
+
+class AllocationItem(BaseModel):
+    student_id: int = Field(gt=0)
+    locker_id: int = Field(gt=0)
+
+
+class AllocationConfirm(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[AllocationItem] = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def one_locker_per_student(self):
+        students = [item.student_id for item in self.items]
+        if len(students) != len(set(students)):
+            raise ValueError("Each student can appear only once")
+        return self

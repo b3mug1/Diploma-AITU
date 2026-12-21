@@ -71,6 +71,32 @@ const lockerTypes = [
   { value: 'large_single_pin', label: 'Большой, личный, PIN' },
 ];
 const lockerTypeNames = Object.fromEntries(lockerTypes.map((item) => [item.value, item.label]));
+const benefitCategories = [
+  { value: 'orphan', label: 'Сирота' },
+  { value: 'disability', label: 'Инвалидность' },
+  { value: 'large_family', label: 'Многодетная семья' },
+  { value: 'other', label: 'Другая льгота' },
+];
+const benefitNames = Object.fromEntries(benefitCategories.map((item) => [item.value, item.label]));
+const allocationReasons = { benefit: 'Льготник', gpa: 'Высокий GPA', activist: 'Активный студент', general: 'Общая очередь' };
+
+function studentPriority(student) {
+  const parts = [];
+  if (student.benefit_category) parts.push(t(benefitNames[student.benefit_category] || student.benefit_category));
+  if (student.gpa !== null && student.gpa !== undefined) parts.push(`GPA ${Number(student.gpa).toFixed(2)}`);
+  if (student.is_activist) parts.push(t('Активный студент'));
+  return parts.join(' · ') || '—';
+}
+
+function buildStudent(values) {
+  return {
+    full_name: values.full_name.trim(),
+    student_code: values.student_code.trim(),
+    benefit_category: values.benefit_category || null,
+    gpa: values.gpa === undefined || values.gpa === '' ? null : Number(values.gpa),
+    is_activist: values.is_activist === 'on',
+  };
+}
 const importColumns = {
   students: 'student_code, full_name',
   lockers: 'locker_number, location (необязательно), block, floor, locker_type (три последние — только вместе)',
@@ -95,6 +121,7 @@ const listsChangedBy = {
   assignments: ['assignments', 'lockers'],
   repairs: ['repairs', 'lockers'],
   users: ['users'],
+  allocations: ['assignments', 'lockers'],
 };
 
 function readFileText(file) {
@@ -250,17 +277,12 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       const body = buildLocker(values);
       if (body) await save('/lockers', body);
     } else if (dialog === 'students') {
-      values.student_code = values.student_code.trim();
-      values.full_name = values.full_name.trim();
-      await save('/students', values);
+      await save('/students', buildStudent(values));
     } else if (dialog?.type === 'edit-locker') {
       const body = buildLocker(values, true);
       if (body) await save(`/lockers/${dialog.locker.id}`, body, 'PATCH');
     } else if (dialog?.type === 'edit-student') {
-      await save(`/students/${dialog.student.id}`, {
-        full_name: values.full_name.trim(),
-        student_code: values.student_code.trim(),
-      }, 'PATCH');
+      await save(`/students/${dialog.student.id}`, buildStudent(values), 'PATCH');
     } else if (dialog?.type === 'transfer-assignment') {
       if (!values.target_locker_id) {
         setError(t('Выберите свободный шкафчик для переноса.'));
@@ -433,6 +455,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
             {createLabel[tab] && <button className="submit" disabled={loading || busy} onClick={() => openDialog(tab === 'assignments' ? { type: 'assignments' } : tab)}>+ {createLabel[tab]}</button>}
             {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>{t('Импорт CSV')}</button>}
             {exportPaths[tab] && <button className="secondary" disabled={loading || busy} onClick={() => exportRegistry(tab)}><Icon name="download" size={16} />{t('Экспорт CSV')}</button>}
+            {tab === 'assignments' && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'allocate' })}><Icon name="students" size={16} />{t('Распределить по приоритету')}</button>}
             {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>{t('Завершить выбранные')}{selected.length > 0 ? ` (${selected.length})` : ''}</button>}
           </div>
         </div>
@@ -448,8 +471,8 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           {tab === 'lockers' && <table><thead><tr><th>{t('Шкафчик')}</th><th>{t('Расположение')}</th><th>{t('Статус')}</th><th>{t('Изменить статус')}</th><th>{t('Действия')}</th></tr></thead><tbody>
             {pageRows.map((item) => <tr key={item.id}><td><b>{item.locker_number}</b></td><td>{lockerLocation(item.location, item.block, item.floor, item.locker_type)}</td><td><StatusBadge status={item.status} /></td><td><select aria-label={t('Статус {number}', { number: item.locker_number })} value={item.status} disabled={busy || loading || assignedLockerIds.has(item.id)} onChange={(e) => save(`/lockers/${item.id}/status`, { status: e.target.value }, 'PATCH')}><option value="available">{t('Свободен')}</option><option value="occupied">{t('Занят')}</option><option value="maintenance">{t('На ремонте')}</option><option value="out_of_service">{t('Недоступен')}</option></select></td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-locker', locker: item })}>{t('Изменить')}</button></td></tr>)}
           </tbody></table>}
-          {tab === 'students' && <table><thead><tr><th>{t('Студент')}</th><th>{t('Код')}</th><th>{t('Активные шкафчики')}</th><th>{t('Действия')}</th></tr></thead><tbody>
-            {pageRows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{assignmentsByStudent.get(item.id) || 0}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>{t('Изменить')}</button></td></tr>)}
+          {tab === 'students' && <table><thead><tr><th>{t('Студент')}</th><th>{t('Код')}</th><th>{t('Приоритет')}</th><th>{t('Активные шкафчики')}</th><th>{t('Действия')}</th></tr></thead><tbody>
+            {pageRows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{studentPriority(item)}</td><td>{assignmentsByStudent.get(item.id) || 0}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>{t('Изменить')}</button></td></tr>)}
           </tbody></table>}
           {tab === 'assignments' && <table><thead><tr><th className="select-cell" data-hint={t('Выбрать все активные')}><input type="checkbox" aria-label={t('Выбрать все активные назначения')} checked={allSelected} disabled={busy || selectableAssignments.length === 0} onChange={toggleSelectedPage} /></th><th>{t('Шкафчик')}</th><th>{t('Студент')}</th><th>{t('Дата начала')}</th><th>{t('Срок до')}</th><th>{t('Состояние')}</th><th></th></tr></thead><tbody>
             {pageRows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={t('Выбрать назначение #{id}', { id: item.id })} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td>{item.due_date ? <>{formatDay(item.due_date)}{isOverdue(item) && <span className="badge status-out_of_service">{t('Просрочено')}</span>}</> : '—'}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? t('Завершено') : t('Активно')}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>{t('Передать')}</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>{t('Завершить')}</button></>}</td></tr>)}
@@ -465,7 +488,11 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         {!skeleton && rows.length === 0 && <EmptyState title={search ? t('Совпадений нет') : t('Записей пока нет')} detail={search ? t('Измените поисковый запрос.') : t('Добавьте первую запись или обновите список.')} />}
       </section>
 
-      {dialog && <AdminDialog
+      {dialog?.type === 'allocate' && <AllocationDialog
+        busy={busy} error={error} onClose={() => setDialog(null)}
+        onConfirm={(items) => save('/allocations/confirm', { items }, 'POST', t('Назначено студентов: {n}.', { n: items.length }))}
+      />}
+      {dialog && dialog.type !== 'allocate' && <AdminDialog
         dialog={dialog} data={data} user={user} availableLockers={availableLockers}
         activeTechnicians={activeTechnicians} busy={busy} error={error} importErrors={importErrors}
         onClose={() => setDialog(null)} onSubmit={submitDialog}
@@ -484,6 +511,77 @@ function LockerFields({ locker = {}, buildings = [] }) {
     <label>{t('Тип шкафчика')}<select name="locker_type" defaultValue={locker.locker_type || ''}><option value="">{t('Не указан')}</option>{lockerTypes.map((type) => <option key={type.value} value={type.value}>{t(type.label)}</option>)}</select></label>
     <p className="form-hint">{t('Здание, этаж и тип указываются вместе либо не указываются вовсе. Общие шкафчики вмещают до двух студентов.')}</p>
   </>;
+}
+
+function StudentFields({ student = {} }) {
+  return <>
+    <label>{t('ФИО студента')}<input name="full_name" required maxLength={200} defaultValue={student.full_name || ''} /></label>
+    <label>{t('Код студента')}<input name="student_code" required maxLength={64} defaultValue={student.student_code || ''} /></label>
+    <label>{t('Льгота')}<select name="benefit_category" defaultValue={student.benefit_category || ''}><option value="">{t('Нет льготы')}</option>{benefitCategories.map((item) => <option key={item.value} value={item.value}>{t(item.label)}</option>)}</select></label>
+    <label>{t('GPA (от 0 до 4)')}<input name="gpa" type="number" min={0} max={4} step={0.01} defaultValue={student.gpa ?? ''} /></label>
+    <label className="checkbox-label"><input type="checkbox" name="is_activist" defaultChecked={Boolean(student.is_activist)} />{t('Активный студент')}</label>
+    <p className="form-hint">{t('Льготу, GPA и активность видят только администраторы. Подтверждающие документы хранятся в деканате.')}</p>
+  </>;
+}
+
+function AllocationDialog({ busy, error, onClose, onConfirm }) {
+  const [threshold, setThreshold] = useState('3.67');
+  const [proposal, setProposal] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [skipped, setSkipped] = useState([]);
+
+  async function build(event) {
+    event?.preventDefault();
+    setLoading(true);
+    setLoadError('');
+    try {
+      setProposal(await request(`/allocations/preview?gpa_threshold=${encodeURIComponent(threshold || '3.67')}`));
+      setSkipped([]);
+    } catch (e) {
+      setLoadError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { build(); }, []);
+
+  const items = (proposal?.proposals || []).filter((item) => !skipped.includes(item.student_id));
+  const toggle = (id) => setSkipped((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  const shownError = loadError || error;
+
+  return (
+    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="dialog-title" className="modal modal-wide">
+        <div className="modal-head"><h2 id="dialog-title">{t('Распределение шкафчиков')}</h2><button type="button" className="secondary close-button" aria-label={t('Закрыть')} onClick={onClose}>×</button></div>
+        <form onSubmit={build}>
+          {shownError && <p className="alert" role="alert">{serverText(shownError)}</p>}
+          <p className="form-hint">{t('Порядок: льготники, затем студенты с GPA не ниже порога, затем активные студенты, затем остальные. Внутри группы — кто раньше добавлен в реестр. Студенты со шкафчиком не участвуют.')}</p>
+          <div className="allocation-threshold">
+            <label>{t('Порог GPA')}<input name="gpa_threshold" type="number" min={0} max={4} step={0.01} required value={threshold} onChange={(e) => setThreshold(e.target.value)} /></label>
+            <button type="submit" className="secondary" disabled={loading || busy}>{loading ? t('Загружаем…') : t('Пересчитать')}</button>
+          </div>
+        </form>
+        {proposal && <>
+          <p className="form-hint">{t('Свободных мест: {places}. Ждут шкафчик: {waiting}. Не хватит мест: {unplaced}.', { places: proposal.free_places, waiting: proposal.waiting_students, unplaced: proposal.unplaced_students })}</p>
+          {proposal.proposals.length === 0 ? <EmptyState title={t('Предложений нет')} detail={proposal.free_places ? t('Все студенты уже со шкафчиками.') : t('Нет свободных мест.')} /> : <div className="table-wrap"><table>
+            <thead><tr><th className="select-cell"></th><th>{t('Студент')}</th><th>{t('Группа')}</th><th>{t('Шкафчик')}</th></tr></thead>
+            <tbody>{proposal.proposals.map((item) => <tr key={item.student_id}>
+              <td className="select-cell"><input type="checkbox" aria-label={t('Включить {name}', { name: item.full_name })} checked={!skipped.includes(item.student_id)} disabled={busy} onChange={() => toggle(item.student_id)} /></td>
+              <td><b>{item.full_name}</b><small className="table-subtext">{item.student_code}</small></td>
+              <td>{item.priority}. {t(allocationReasons[item.reason] || item.reason)}</td>
+              <td>{item.locker_number}</td>
+            </tr>)}</tbody>
+          </table></div>}
+        </>}
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>{t('Отмена')}</button>
+          <button type="button" className="submit" disabled={busy || loading || items.length === 0} onClick={() => onConfirm(items.map((item) => ({ student_id: item.student_id, locker_id: item.locker_id })))}>{busy ? t('Сохраняем…') : t('Назначить выбранных ({n})', { n: items.length })}</button>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, busy, error, importErrors, onClose, onSubmit }) {
@@ -524,8 +622,8 @@ function AdminDialog({ dialog, data, user, availableLockers, activeTechnicians, 
           {error && <p className="alert" role="alert">{serverText(error)}</p>}
           {dialog === 'lockers' && <LockerFields buildings={buildingNames} />}
           {dialog?.type === 'edit-locker' && <LockerFields locker={dialog.locker} buildings={buildingNames} />}
-          {dialog === 'students' && <><label>{t('ФИО студента')}<input name="full_name" required maxLength={200} /></label><label>{t('Код студента')}<input name="student_code" required maxLength={64} /></label></>}
-          {dialog?.type === 'edit-student' && <><label>{t('ФИО студента')}<input name="full_name" required maxLength={200} defaultValue={dialog.student.full_name} /></label><label>{t('Код студента')}<input name="student_code" required maxLength={64} defaultValue={dialog.student.student_code} /></label></>}
+          {dialog === 'students' && <StudentFields />}
+          {dialog?.type === 'edit-student' && <StudentFields student={dialog.student} />}
           {dialog?.type === 'assignments' && <>
             {dialog.locker && <>
               <p className="form-hint">{t('Шкафчик: {number} · {location}', { number: dialog.locker.locker_number, location: dialog.locker.location || t('Расположение не указано') })}</p>

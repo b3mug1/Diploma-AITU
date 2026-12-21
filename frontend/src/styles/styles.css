@@ -640,6 +640,11 @@ body:has(.signin) { background: #565895; }
 .report-metrics dd { margin: 6px 0 0; font-size: 1.9rem; font-weight: 600; letter-spacing: -.04em; }
 .checkbox-label { display: flex; align-items: center; gap: 10px; }
 .checkbox-label input { width: 18px; height: 18px; }
+.modal form label.checkbox-label { display: flex; }
+.modal.modal-wide { width: 760px; }
+.allocation-threshold { display: flex; align-items: end; gap: 12px; }
+.allocation-threshold label { flex: 1; }
+.allocation-threshold button { margin: 14px 0; }
 .notification-list { display: grid; gap: 8px; margin: 0; padding: 0 14px 14px; list-style: none; }
 .notification-list li { padding: 16px 18px; border: 1px solid var(--line); border-radius: 20px; overflow-wrap: anywhere; }
 .notification-list .notification-unread { background: var(--accent-soft); border-color: transparent; box-shadow: inset 4px 0 var(--accent); }

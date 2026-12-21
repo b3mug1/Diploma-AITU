@@ -8,7 +8,7 @@ def snapshot(record):
     fields = (
         ("locker_number", "location", "block", "floor", "locker_type", "status")
         if isinstance(record, Locker)
-        else ("student_code", "full_name")
+        else ("student_code", "full_name", "benefit_category", "gpa", "is_activist")
     )
     return {field: getattr(record, field) for field in fields}
 

@@ -8,9 +8,11 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     String,
+    false,
     func,
     text,
     true,
@@ -35,6 +37,15 @@ class LockerType(str, Enum):
     LARGE_SINGLE_PIN = "large_single_pin"
 
 
+class BenefitCategory(str, Enum):
+    """Grounds for priority allocation; the supporting documents stay with the dean's office."""
+
+    ORPHAN = "orphan"
+    DISABILITY = "disability"
+    LARGE_FAMILY = "large_family"
+    OTHER = "other"
+
+
 def locker_capacity(locker_type: str | None) -> int:
     if locker_type in (LockerType.MEDIUM_SHARED_KEY, LockerType.MEDIUM_SHARED_PIN):
         return 2
@@ -47,6 +58,10 @@ class Student(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     student_code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     full_name: Mapped[str] = mapped_column(String(200))
+    # Allocation priority data, visible to administrators only.
+    benefit_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    gpa: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_activist: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     assignments: Mapped[list["Assignment"]] = relationship(back_populates="student")

@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.allocations import router as allocation_router
 from app.api.assignments import router as assignment_router
 from app.api.auth import router as auth_router
 from app.api.exports import router as exports_router
@@ -38,6 +39,7 @@ app.include_router(health_router, prefix=API_PREFIX)
 app.include_router(student_router, prefix=API_PREFIX)
 app.include_router(locker_router, prefix=API_PREFIX)
 app.include_router(assignment_router, prefix=API_PREFIX)
+app.include_router(allocation_router, prefix=API_PREFIX)
 app.include_router(auth_router, prefix=API_PREFIX)
 app.include_router(profile_router, prefix=API_PREFIX)
 app.include_router(repair_router, prefix=API_PREFIX)

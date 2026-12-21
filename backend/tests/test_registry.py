@@ -96,8 +96,9 @@ def test_edits_preserve_history_account_and_status(client, admin, db_factory):
         "locker_type": None,
         "status": "occupied",
     }
-    assert logs[1]["before"] == {"student_code": "S1", "full_name": "Original"}
-    assert logs[1]["after"] == {"student_code": "S2", "full_name": "Renamed"}
+    no_priority = {"benefit_category": None, "gpa": None, "is_activist": False}
+    assert logs[1]["before"] == {"student_code": "S1", "full_name": "Original", **no_priority}
+    assert logs[1]["after"] == {"student_code": "S2", "full_name": "Renamed", **no_priority}
     assert all(log["actor_id"] == 1 and log["occurred_at"] for log in logs)
     # Identical edits do not create fictitious changes.
     client.patch(f"{API}/students/{student['id']}", headers=admin, json={"full_name": "Renamed"})
