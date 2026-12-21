@@ -9,6 +9,7 @@ import { CountUp, useSkeleton } from '../ui/motion';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
 import { useRouteTab } from '../routing';
+import { AttentionPanel } from '../ui/AttentionPanel';
 
 const tabs = [
   { id: 'lockers', label: 'Шкафчики', icon: 'lockers' },
@@ -41,6 +42,25 @@ function Pagination({ page, total, onChange }) {
       : <button key={n} type="button" className="text-button" aria-current={n === page ? 'page' : undefined} onClick={() => onChange(n)}>{n}</button>)}
     <button type="button" className="text-button" disabled={page === total} onClick={() => onChange(page + 1)} aria-label={t('Следующая страница')}>›</button>
   </nav>;
+}
+
+const isOverdue = (assignment) => !assignment.ended_at && Boolean(assignment.due_date) && new Date(`${assignment.due_date}T23:59:59`) < new Date();
+const isReturned = (repair) => Boolean(repair.reopen_comment) && ['open', 'assigned', 'in_progress'].includes(repair.status);
+// Work waiting for someone first, oldest first; the rest after, newest first.
+const repairOrder = { open: 0, assigned: 1, in_progress: 2 };
+function byUrgency(list, tab) {
+  if (tab === 'repairs') {
+    return [...list].sort((a, b) => {
+      const rank = (item) => (isReturned(item) ? -1 : repairOrder[item.status] ?? 3);
+      const active = rank(a) < 3 && rank(b) < 3;
+      return rank(a) - rank(b) || (active ? Date.parse(a.created_at) - Date.parse(b.created_at) : Date.parse(b.created_at) - Date.parse(a.created_at));
+    });
+  }
+  if (tab === 'assignments') {
+    const rank = (item) => (isOverdue(item) ? 0 : item.ended_at ? 2 : 1);
+    return [...list].sort((a, b) => rank(a) - rank(b));
+  }
+  return list;
 }
 
 const roleNames = { admin: 'Администратор', student: 'Студент', technician: 'Техник' };
@@ -322,7 +342,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const availableLockerIds = new Set(availableLockers.map((item) => item.id));
   const activeTechnicians = data.users.filter((item) => item.role === 'technician' && item.is_active);
 
-  const rows = (data[tab] || []).filter((item) => {
+  const rows = byUrgency(data[tab] || [], tab).filter((item) => {
     if (tab === 'lockers' && lockerFilter && item.status !== lockerFilter) return false;
     let text = '';
     if (tab === 'lockers') text = `${item.locker_number} ${item.location || ''}`;
@@ -366,6 +386,22 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       title={title} subtitle={t('Администрирование реестров, назначений и заявок на ремонт.')}
       navigation={tabs} activeTab={tab} onTabChange={setTab}
     >
+      {tab === 'lockers' && !skeleton && <AttentionPanel items={[
+        { id: 'unassigned', tone: 'bad', count: data.repairs.filter((item) => item.status === 'open').length,
+          title: t('Заявки без техника'), detail: t('Назначьте техника, чтобы ремонт начался.'),
+          actions: [{ label: t('Назначить'), primary: true, onClick: () => setTab('repairs') }] },
+        { id: 'returned', tone: 'bad', count: data.repairs.filter(isReturned).length,
+          title: t('Студенты вернули заявки'), detail: t('После ремонта проблема осталась.'),
+          actions: [{ label: t('Посмотреть'), onClick: () => setTab('repairs') }] },
+        { id: 'overdue', tone: 'warn', count: data.assignments.filter(isOverdue).length,
+          title: t('Просроченные назначения'), detail: t('Срок пользования шкафчиком истёк.'),
+          actions: [{ label: t('Посмотреть'), onClick: () => setTab('assignments') }] },
+        { id: 'maintenance', tone: 'info', count: countBy(data.lockers, 'maintenance'),
+          title: t('Шкафчики на ремонте'), actions: [{ label: t('Показать'), onClick: () => { setView('table'); setLockerFilter('maintenance'); } }] },
+        { id: 'out-of-service', tone: 'info', count: countBy(data.lockers, 'out_of_service'),
+          title: t('Недоступные шкафчики'), actions: [{ label: t('Показать'), onClick: () => { setView('table'); setLockerFilter('out_of_service'); } }] },
+      ]} />}
+
       <section className="stats" aria-label={t('Сводка реестра')}>
         {[
           [t('Шкафчиков'), data.lockers.length, t('Всего в реестре'), 'lockers', '#1b6ef3'],
@@ -416,7 +452,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
             {pageRows.map((item) => <tr key={item.id}><td><b>{item.full_name}</b></td><td>{item.student_code}</td><td>{assignmentsByStudent.get(item.id) || 0}</td><td className="action-cell"><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'edit-student', student: item })}>{t('Изменить')}</button></td></tr>)}
           </tbody></table>}
           {tab === 'assignments' && <table><thead><tr><th className="select-cell" data-hint={t('Выбрать все активные')}><input type="checkbox" aria-label={t('Выбрать все активные назначения')} checked={allSelected} disabled={busy || selectableAssignments.length === 0} onChange={toggleSelectedPage} /></th><th>{t('Шкафчик')}</th><th>{t('Студент')}</th><th>{t('Дата начала')}</th><th>{t('Срок до')}</th><th>{t('Состояние')}</th><th></th></tr></thead><tbody>
-            {pageRows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={t('Выбрать назначение #{id}', { id: item.id })} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td>{item.due_date ? <>{formatDay(item.due_date)}{new Date(`${item.due_date}T23:59:59`) < new Date() && <span className="badge status-out_of_service">{t('Просрочено')}</span>}</> : '—'}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? t('Завершено') : t('Активно')}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>{t('Передать')}</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>{t('Завершить')}</button></>}</td></tr>)}
+            {pageRows.map((item) => <tr key={item.id}><td className="select-cell">{item.ended_at ? '—' : <input type="checkbox" aria-label={t('Выбрать назначение #{id}', { id: item.id })} checked={selected.includes(item.id)} disabled={busy} onChange={() => toggleSelected(item.id)} />}</td><td><b>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</b></td><td>{studentById[item.student_id]?.full_name || `#${item.student_id}`}</td><td>{formatDate(item.started_at)}</td><td>{item.due_date ? <>{formatDay(item.due_date)}{isOverdue(item) && <span className="badge status-out_of_service">{t('Просрочено')}</span>}</> : '—'}</td><td><span className={`badge ${item.ended_at ? '' : 'status-occupied'}`}>{item.ended_at ? t('Завершено') : t('Активно')}</span></td><td className="action-cell">{!item.ended_at && <><button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'transfer-assignment', assignment: item })}>{t('Передать')}</button><button className="text-button danger-text" disabled={busy} onClick={() => save(`/assignments/${item.id}/end`)}>{t('Завершить')}</button></>}</td></tr>)}
           </tbody></table>}
           {tab === 'repairs' && <table><thead><tr><th>{t('Заявка')}</th><th>{t('Шкафчик')}</th><th>{t('Описание')}</th><th>{t('Заявитель')}</th><th>{t('Техник')}</th><th>{t('Статус')}</th><th>{t('Действия')}</th></tr></thead><tbody>
             {pageRows.map((item) => <tr key={item.id}><td>#{item.id}<small className="table-subtext">{formatDate(item.created_at)}</small></td><td>{lockerById[item.locker_id]?.locker_number || `#${item.locker_id}`}</td><td className="description-cell">{item.description}</td><td>{userById[item.reporter_id]?.username || `#${item.reporter_id}`}</td><td>{userById[item.technician_id]?.username || t('Не назначен')}</td><td><StatusBadge status={item.status} /></td><td className="action-cell">{['open', 'assigned'].includes(item.status) && activeTechnicians.length > 0 && <button className="text-button" disabled={busy} onClick={() => openDialog({ type: 'assign-repair', repair: item })}>{item.technician_id ? t('Переназначить') : t('Назначить')}</button>}{['open', 'assigned', 'in_progress'].includes(item.status) && <button className="text-button danger-text" disabled={busy} onClick={() => openDialog({ type: 'cancel-repair', repair: item })}>{t('Закрыть')}</button>}</td></tr>)}

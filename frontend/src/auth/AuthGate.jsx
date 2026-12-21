@@ -6,6 +6,7 @@ import { useReveal } from '../ui/motion';
 import { serverText, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { CampusScene } from './CampusScene';
+import { navigate } from '../routing';
 
 const SIGNIN_THEME = '#565895';
 
@@ -116,6 +117,8 @@ export function AuthGate({ children }) {
       setToken(null);
       setUser(null);
       setBusy(false);
+      // The next person may have another role: their sections are not this one's.
+      navigate('/', { replace: true });
     }
   }
 

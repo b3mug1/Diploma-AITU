@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
 import { useRouteTab } from '../routing';
+import { AttentionPanel } from '../ui/AttentionPanel';
 
 const sectionIds = ['home', 'requests', 'profile', 'guide'];
 
@@ -155,6 +156,8 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
     () => new Set(repairs.filter((item) => ['open', 'assigned', 'in_progress'].includes(item.status)).map((item) => item.locker_id)),
     [repairs],
   );
+  const awaitingFeedback = repairs.filter((item) => item.status === 'resolved' && !item.confirmed_at && Date.parse(item.feedback_until) > now);
+  const overdueAssignments = activeAssignments.filter((item) => item.due_date && new Date(`${item.due_date}T23:59:59`) < new Date(now));
   const reportableAssignments = activeAssignments.filter((item) => !lockersWithOpenReports.has(item.locker_id));
   const navigation = [
     { id: 'home', label: t('Мой шкафчик'), icon: 'lockers' },
@@ -180,6 +183,19 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
       {workflowTab && skeleton && <><CardsSkeleton count={2} height={260} /><TableSkeleton rows={3} /></>}
 
       {!skeleton && !loading && (!loadFailed || assignments.length > 0) && tab === 'home' && <>
+        <AttentionPanel busy={busy} items={[
+          ...awaitingFeedback.map((item) => ({
+            id: `feedback-${item.id}`, tone: 'warn', count: 1, hideCount: true,
+            title: t('Ремонт шкафчика {number} выполнен: подтвердите результат', { number: lockers[item.locker_id]?.locker_number || `#${item.locker_id}` }),
+            detail: `${t('Ответьте до {date}.', { date: formatDate(item.feedback_until) })} ${t('Осталось {time}.', { time: remainingText(Date.parse(item.feedback_until) - now) })}`,
+            actions: [
+              { label: t('Исправлено'), primary: true, onClick: () => submitStudentAction('fixed', item.id) },
+              { label: t('Проблема осталась'), onClick: () => openDialog({ type: 'reopen', id: item.id }) },
+            ],
+          })),
+          { id: 'overdue', tone: 'bad', count: overdueAssignments.length, hideCount: overdueAssignments.length === 1,
+            title: t('Срок пользования шкафчиком истёк'), detail: t('Обратитесь к администратору.') },
+        ]} />
         {activeAssignments.length > 0 && <div className="locker-hero">
           {activeAssignments.map((item) => {
             const locker = lockers[item.locker_id];

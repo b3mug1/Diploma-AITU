@@ -75,6 +75,7 @@ it('AuthGate signs out and clears the saved session', async () => {
   api.request
     .mockResolvedValueOnce({ id: 1, username: 'admin', role: 'admin' })
     .mockResolvedValueOnce({});
+  window.history.replaceState(null, '', '/users');
   render(<AuthGate>{({ user, onLogout }) => <><p>Welcome {user.username}</p><button onClick={onLogout}>Sign out for test</button></>}</AuthGate>);
   await waitFor(() => expect(screen.getByText('Welcome admin')).toBeTruthy());
 
@@ -82,6 +83,8 @@ it('AuthGate signs out and clears the saved session', async () => {
 
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход в систему' })).toBeTruthy());
   expect(api.setToken).toHaveBeenCalledWith(null);
+  // The next person to sign in may have another role.
+  expect(window.location.pathname).toBe('/');
 });
 
 it('AuthGate clears the saved session after a password change', async () => {

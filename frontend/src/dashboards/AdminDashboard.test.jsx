@@ -470,4 +470,36 @@ describe('AdminDashboard', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('puts work that needs the admin at the top of the first screen', async () => {
+    const user = userEvent.setup();
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'available' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'maintenance' },
+      ],
+      assignments: [{ id: 7, student_id: 2, locker_id: 1, started_at: '2026-01-01T10:00:00Z', ended_at: null, due_date: '2026-01-31' }],
+      repairs: [
+        { id: 3, locker_id: 2, reporter_id: 1, description: 'Old', status: 'resolved', created_at: '2026-11-01T10:00:00Z' },
+        { id: 4, locker_id: 2, reporter_id: 1, description: 'New one', status: 'open', created_at: '2026-11-02T10:00:00Z' },
+      ],
+    });
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    const panel = await screen.findByRole('region', { name: 'Требует внимания' });
+    expect(within(panel).getByText('Заявки без техника')).toBeTruthy();
+    expect(within(panel).getByText('Просроченные назначения')).toBeTruthy();
+    expect(within(panel).getByText('Шкафчики на ремонте')).toBeTruthy();
+    expect(within(panel).queryByText('Студенты вернули заявки')).toBeNull();
+
+    await user.click(within(panel).getByRole('button', { name: 'Назначить' }));
+    expect(window.location.pathname).toBe('/repairs');
+    const rows = await screen.findAllByRole('row');
+    expect(within(rows[1]).getByText('#4')).toBeTruthy();
+  });
+
+  it('says all is well when nothing needs the admin', async () => {
+    mockInitialLists();
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    expect(await screen.findByText('Срочных дел нет. Всё в порядке.')).toBeTruthy();
+  });
 });

@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon';
 import { CardsSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
 import { useRouteTab } from '../routing';
+import { AttentionPanel } from '../ui/AttentionPanel';
 
 const navigation = [
   { id: 'queue', label: 'Очередь ремонта', icon: 'repairs' },
@@ -140,9 +141,15 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
   }
 
   const activeCount = repairs.filter((item) => ['assigned', 'in_progress'].includes(item.status)).length;
+  const isReturned = (item) => Boolean(item.reopen_comment) && ['assigned', 'in_progress'].includes(item.status);
+  const returnedCount = repairs.filter(isReturned).length;
+  const newCount = repairs.filter((item) => item.status === 'assigned' && !isReturned(item)).length;
+  // Returned by a student first, then not started, then in progress; open work oldest first.
+  const order = { assigned: 1, in_progress: 2, resolved: 3, cancelled: 4 };
+  const rank = (item) => (isReturned(item) ? 0 : order[item.status] ?? 5);
   const sortedRepairs = [...repairs].sort((a, b) => {
-    const order = { in_progress: 0, assigned: 1, resolved: 2, cancelled: 3 };
-    return (order[a.status] ?? 4) - (order[b.status] ?? 4) || new Date(b.created_at) - new Date(a.created_at);
+    const active = rank(a) < 3 && rank(b) < 3;
+    return rank(a) - rank(b) || (active ? new Date(a.created_at) - new Date(b.created_at) : new Date(b.created_at) - new Date(a.created_at));
   });
 
   const query = search.trim().toLowerCase();
@@ -167,7 +174,8 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
     }
     group.items.push(item);
   });
-  groups.sort((a, b) => a.name.localeCompare(b.name));
+  // The zone with the most urgent request first; items are already sorted.
+  groups.sort((a, b) => rank(a.items[0]) - rank(b.items[0]) || a.name.localeCompare(b.name));
 
   // «Выполнено»: repairs the technician finished, plus ones the student sent back after finishing.
   const now = Date.now();
@@ -197,6 +205,11 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
       <Feedback error={error} notice={notice} />
       <div ref={page}>
       {tab === 'queue' && <>
+      {!skeleton && <AttentionPanel items={[
+        { id: 'returned', tone: 'bad', count: returnedCount, title: t('Студенты вернули заявки'), detail: t('После ремонта проблема осталась. Эти заявки в начале очереди.') },
+        { id: 'new', tone: 'warn', count: newCount, title: t('Новые заявки ждут начала работы'),
+          actions: [{ label: t('Показать'), onClick: () => setStatusTab('waiting') }] },
+      ]} />}
       <section className="stats technician-stats" aria-label={t('Сводка заявок')}>
         <article data-reveal><div className="stat-label">{t('Всего назначено')}<span className="stat-icon"><Icon name="repairs" /></span></div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>{t('Заявки в вашей очереди')}</small></article>
         <article data-reveal style={{ '--tone': statusColors.maintenance }}><div className="stat-label">{t('Требуют действия')}<span className="stat-icon"><Icon name="alert" /></span></div><strong>{skeleton ? '—' : <CountUp value={activeCount} />}</strong><small>{t('Назначенные и выполняемые')}</small></article>
@@ -212,7 +225,6 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
       </div>
 
       {skeleton && <CardsSkeleton height={280} />}
-      {!skeleton && repairs.length > 0 && <div className="charts"><Donut title={t('Мои заявки по статусам')} caption={t('заявок')} segments={segments} /></div>}
 
       {!skeleton && groups.map((group) => <section className="queue-group" key={group.name} data-reveal>
         <h3 className="queue-group-title"><Icon name="lockers" size={18} />{group.name}<span className="count">{t('{n} записей', { n: group.items.length })}</span></h3>
@@ -234,6 +246,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
       </section>)}
       {!skeleton && repairs.length === 0 && <EmptyState title={t('Очередь пуста')} detail={t('Назначенные вам заявки появятся здесь.')} />}
       {!skeleton && repairs.length > 0 && filteredRepairs.length === 0 && <EmptyState title={t('Заявок не найдено')} detail={t('Измените фильтр или поисковый запрос.')} />}
+      {!skeleton && repairs.length > 0 && <div className="charts section-gap"><Donut title={t('Мои заявки по статусам')} caption={t('заявок')} segments={segments} /></div>}
       </>}
 
       {tab === 'done' && <>

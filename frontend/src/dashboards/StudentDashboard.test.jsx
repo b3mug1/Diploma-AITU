@@ -227,4 +227,16 @@ describe('StudentDashboard', () => {
     expect(screen.getByText('Срок до')).toBeTruthy();
     expect(screen.getByText(/30 июн\. 2027/)).toBeTruthy();
   });
+
+  it('asks to confirm a finished repair right on the home screen', async () => {
+    const user = setup([resolvedRepair], vi.fn().mockResolvedValue({
+      ...resolvedRepair, confirmed_at: new Date().toISOString(), feedback_until: null,
+    }));
+    const panel = await screen.findByRole('region', { name: 'Требует внимания' });
+    expect(within(panel).getByText(/выполнен: подтвердите результат/)).toBeTruthy();
+    expect(within(panel).getByText(/Осталось/)).toBeTruthy();
+    await user.click(within(panel).getByRole('button', { name: 'Исправлено' }));
+    expect(request).toHaveBeenCalledWith('/repairs/42/feedback', { method: 'POST', body: { fixed: true } });
+    expect(await screen.findByText('Срочных дел нет. Всё в порядке.')).toBeTruthy();
+  });
 });

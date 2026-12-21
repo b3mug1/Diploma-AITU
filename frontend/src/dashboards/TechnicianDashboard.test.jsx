@@ -252,4 +252,25 @@ describe('TechnicianDashboard', () => {
       expect(screen.getByText('За выбранный период ничего не завершено. Выберите другой период.')).toBeTruthy();
     });
   });
+
+  it('puts requests returned by a student first and counts new ones', async () => {
+    const base = { locker_id: 3, resolution: null, updated_at: '2026-11-10T10:00:00Z' };
+    listAll.mockResolvedValue([
+      { ...base, id: 4, locker_id: 9, description: 'Done earlier', status: 'resolved', created_at: '2026-11-01T09:00:00Z' },
+      { ...base, id: 1, description: 'Working on it', status: 'in_progress', created_at: '2026-11-01T10:00:00Z' },
+      { ...base, id: 2, description: 'Fresh request', status: 'assigned', created_at: '2026-11-05T10:00:00Z' },
+      { ...base, id: 3, description: 'Came back', status: 'assigned', reopen_comment: 'Still broken', created_at: '2026-11-09T10:00:00Z' },
+    ]);
+    request.mockImplementation(async (path) => (path === '/lockers/9'
+      ? { id: 9, locker_number: 'A-01', block: 'A', floor: 1, status: 'available' }
+      : { id: 3, locker_number: 'Z-12', block: 'Z', floor: 9, status: 'maintenance' }));
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+
+    const panel = await screen.findByRole('region', { name: 'Требует внимания' });
+    expect(panel.textContent).toContain('Студенты вернули заявки');
+    expect(panel.textContent).toContain('Новые заявки ждут начала работы');
+    const order = [...document.querySelectorAll('.workflow-description')].map((node) => node.textContent);
+    // Zone "Z" comes before zone "A": it holds the most urgent request.
+    expect(order).toEqual(['Came back', 'Fresh request', 'Working on it', 'Done earlier']);
+  });
 });
