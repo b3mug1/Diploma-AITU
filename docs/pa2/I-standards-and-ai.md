@@ -35,11 +35,6 @@ The mapping is based on the public overviews of the standards (ISO Online Browsi
 
 ## AI Use Statement
 
-The team used Claude (Anthropic), an AI assistant, during PA2 for:
-
-- drafting the text of the components A–I from the team's earlier documents (PA1, Project Sketch, pre-defence report) and from the repository;
-- writing the proof-of-concept test `backend/tests/test_access_matrix.py` and generating the SVG diagrams;
-- implementing the priority allocation (FR-21: `backend/app/api/allocations.py`, migration 0008, the administrator dialog and their tests) from the allocation order given by the team;
-- checking consistency between requirements, backlog, tests and diagrams.
+AI use: Claude (Anthropic) drafted documents, the PoC test and diagrams and implemented FR-21.
 
 Before submission each team member must read the components, run the tests and confirm this statement; the team is responsible for the content. Tests reported in F were run on 21 Dec 2026 with the AI tool. All figures that come from outside sources (salary rate, server price) are listed with their source in C-risk-register.md. No personal data of real students was given to the AI tool.
