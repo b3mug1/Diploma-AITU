@@ -251,6 +251,10 @@ h2 { margin: 0; font-size: 1.2rem; }
 
 /* Tables: every row is a soft capsule */
 .table-wrap { overflow: auto; padding: 0 14px 14px; }
+.pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 4px 22px 18px; }
+.pagination .text-button { min-width: 40px; margin: 0; }
+.pagination .text-button[aria-current="page"] { background: var(--primary); border-color: transparent; color: #fff; }
+.pagination-gap { color: var(--muted); padding: 0 4px; }
 table { width: 100%; border-collapse: separate; border-spacing: 0 6px; text-align: left; }
 th { padding: 6px 14px; color: var(--muted); font-size: .8rem; font-weight: 500; }
 td { padding: 11px 14px; background: var(--soft); transition: background .15s; }
