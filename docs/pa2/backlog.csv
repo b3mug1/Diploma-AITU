@@ -1,0 +1,32 @@
+Order,Summary,Requirement,Priority,Estimation (h),Remaining (h),State,Assignee
+B-01,"FR-20 Sign in, sign out and session expiry",FR-20,Must,10,0,Done,Murat Bekzat
+B-02,FR-19 Account management with session revocation,FR-19,Must,12,1,"Done, re-check",Murat Bekzat
+B-03,NFR-1 Cross-role access matrix test (proof of concept),NFR-1,Must,8,0,Done (PA2),Murat Bekzat
+B-04,NFR-2 No secrets in API responses,NFR-2,Must,3,0,Done (PA2),Murat Bekzat
+B-05,NFR-3 Login rate limit,NFR-3,Must,4,0,Done,Amanbek Nazarbek
+B-06,FR-6 Atomic CSV import of students and lockers,FR-6,Must,14,0,Done,Amanbek Nazarbek
+B-07,NFR-5 Atomic multi-record operations,NFR-5,Must,6,0,Done,Amanbek Nazarbek
+B-08,FR-7 Assignment with capacity check,FR-7,Must,10,0,Done,Murat Bekzat
+B-09,NFR-6 Concurrent assignment check on PostgreSQL,NFR-6,Must,8,2,"Done, re-run on production copy",Amanbek Nazarbek
+B-10,FR-10 Assignment history,FR-10,Must,6,0,Done,Murat Bekzat
+B-11,FR-1 Student: own lockers and due date,FR-1,Must,8,0,Done,Sandybaev Daniyal
+B-12,FR-2 Student: create repair request for own locker,FR-2,Must,8,0,Done,Sandybaev Daniyal
+B-13,FR-3 Student: status of own requests,FR-3,Must,6,0,Done,Sandybaev Daniyal
+B-14,FR-11 Administrator: assign technician,FR-11,Must,6,0,Done,Amanbek Nazarbek
+B-15,FR-12 Technician: own queue only,FR-12,Must,6,0,Done,Amanbek Nazarbek
+B-16,FR-13 Technician: status transitions with result,FR-13,Must,10,0,Done,Amanbek Nazarbek
+B-17,FR-15 Audit events with before/after state,FR-15,Must,12,0,Done,Murat Bekzat
+B-18,FR-22 Report: median time to technician assignment,FR-22,Must,8,8,To do,Murat Bekzat
+B-19,NFR-7 Usability pilot (9 participants) and SC1 measurement,NFR-7,Must,30,30,To do,Sandybaev Daniyal
+B-20,FR-4 Student: confirm or reopen resolved repair,FR-4,Should,12,0,Done,Sandybaev Daniyal
+B-21,FR-5 Due-date reminders,FR-5,Should,8,0,Done,Murat Bekzat
+B-22,FR-8 Assignment transfer,FR-8,Should,8,0,Done,Sandybaev Daniyal
+B-23,FR-9 Bulk end of assignments,FR-9,Should,8,0,Done,Sandybaev Daniyal
+B-24,FR-16 In-app notifications,FR-16,Should,8,0,Done,Murat Bekzat
+B-25,FR-17 CSV exports with formula protection,FR-17,Should,8,0,Done,Sandybaev Daniyal
+B-26,NFR-4 Load test on a PostgreSQL staging copy,NFR-4,Should,6,6,To do,Amanbek Nazarbek
+B-27,NFR-9 Daily backups and restore check,NFR-9,Should,8,2,"Done, restore drill on server",Amanbek Nazarbek
+B-31,FR-21 Priority allocation: proposal and confirmation,FR-21,Should,16,0,Done,Murat Bekzat
+B-28,FR-14 QR stickers and scanner,FR-14,Could,10,0,Done,Murat Bekzat
+B-29,FR-18 Reports and trends,FR-18,Could,10,0,Done,Murat Bekzat
+B-30,"NFR-8 Russian, Kazakh and English interface",NFR-8,Could,12,0,Done,Murat Bekzat
