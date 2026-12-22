@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ADMIN, PASSWORD, STUDENT, TECH } from './accounts.mjs';
-import { assignRepair, login, notificationTitles, signIn } from './helpers.mjs';
+import { assignedTechnician, login, notificationTitles, signIn } from './helpers.mjs';
 
 test('rejects a wrong password and lets an administrator in and out', async ({ page }) => {
   await page.goto('/');
@@ -25,7 +25,7 @@ test('the student sees the locker and its due date', async ({ page }) => {
   await expect(page.getByText('Срок до')).toBeVisible();
 });
 
-test('a repair goes from the student through the administrator and technician back to the student', async ({ page, browser }) => {
+test('a repair goes from the student to a technician automatically and back to the student', async ({ page, browser }) => {
   await signIn(page, STUDENT);
   await page.getByRole('button', { name: 'Заполнить заявку' }).first().click();
   await page.locator('textarea[name="description"]').fill('Synthetic broken hinge');
@@ -33,8 +33,8 @@ test('a repair goes from the student through the administrator and technician ba
   await page.getByRole('button', { name: 'Мои заявки' }).first().click();
   await expect(page.getByText('Synthetic broken hinge').first()).toBeVisible();
 
-  const repairId = await assignRepair(await login(ADMIN), Number(process.env.E2E_TECH_ID));
-  expect(repairId).toBeGreaterThan(0);
+  const admin = await login(ADMIN);
+  await expect.poll(() => assignedTechnician(admin)).toBe(Number(process.env.E2E_TECH_ID));
 
   const tech = await browser.newPage({ baseURL: page.context()._options.baseURL });
   await signIn(tech, TECH);

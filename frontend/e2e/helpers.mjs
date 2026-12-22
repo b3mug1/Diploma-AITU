@@ -28,11 +28,10 @@ export async function seed() {
   return { token, studentId: student.id, techId: tech.id, lockerId: locker.id };
 }
 
-export async function assignRepair(token, techId) {
+/** The technician a new request was given to, without anyone assigning it. */
+export async function assignedTechnician(token) {
   const repairs = await call('/repairs', { token });
-  const open = repairs.find(item => item.status === 'open');
-  await call(`/repairs/${open.id}/assign`, { token, method: 'POST', body: { technician_id: techId } });
-  return open.id;
+  return repairs.find(item => item.status === 'assigned')?.technician_id;
 }
 
 export async function notificationTitles(username) {
