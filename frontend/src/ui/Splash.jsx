@@ -21,7 +21,7 @@ export function Splash() {
   return (
     <div className="splash" ref={ref} aria-hidden="true">
       <Logo className="splash-logo" size={96} />
-      <p>Lockera</p>
+      <p>Qulyp</p>
     </div>
   );
 }

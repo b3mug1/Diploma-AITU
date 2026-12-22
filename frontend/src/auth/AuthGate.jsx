@@ -5,20 +5,17 @@ import { Logo } from '../ui/Logo';
 import { useReveal } from '../ui/motion';
 import { serverText, t } from '../i18n/i18n';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
-import { CampusScene } from './CampusScene';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { navigate } from '../routing';
-
-const SIGNIN_THEME = '#565895';
 
 function SignInPanel({ children, pageRef, checking = false }) {
   return (
     <main className="signin" ref={pageRef} aria-busy={checking || undefined}>
-      <CampusScene />
+      <header className="signin-top">
+        <p className="signin-brand"><Logo size={36} />Qulyp</p>
+        {!checking && <div className="signin-tools"><LanguageSwitch /><ThemeToggle className="round-button" /></div>}
+      </header>
       <section className="signin-panel" data-reveal>
-        <div className="signin-top">
-          <p className="signin-brand"><Logo size={40} />Lockera</p>
-          {!checking && <LanguageSwitch />}
-        </div>
         {children}
       </section>
     </main>
@@ -44,14 +41,6 @@ export function AuthGate({ children }) {
   function showError(text, field) {
     setError((previous) => ({ id: (previous?.id ?? 0) + 1, text, field }));
   }
-
-  useEffect(() => {
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (signedIn || !meta) return undefined;
-    const previous = meta.content;
-    meta.content = SIGNIN_THEME;
-    return () => { meta.content = previous; };
-  }, [signedIn]);
 
   useEffect(() => {
     const expired = () => {
@@ -134,13 +123,7 @@ export function AuthGate({ children }) {
 
   return (
     <SignInPanel pageRef={page}>
-      <h1>
-        {t('Вход в систему')}
-        <svg className="signin-stars" viewBox="0 0 42 40" aria-hidden="true">
-          <path fill="#ffbb32" d="M16 6C18 17 20 19 30 22C20 24 18 27 16 38C14 27 11 24 2 22C11 19 14 17 16 6Z" />
-          <path fill="#ff8057" d="M33 1Q34 8 41 9Q34 10 33 18Q32 10 25 9Q32 8 33 1Z" />
-        </svg>
-      </h1>
+      <h1>{t('Вход в систему')}</h1>
       <p className="signin-subtitle">{t('Управление шкафчиками в учебных заведениях')}</p>
       <form onSubmit={login}>
         <div className="signin-field">

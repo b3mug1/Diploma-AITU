@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1586 595" preserveAspectRatio="none">
-  <!-- Feather the moving sky around the leaves, cat, sun and skyline. -->
-  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
-    <feGaussianBlur stdDeviation="12"/>
-  </filter>
-  <path fill="white" filter="url(#soft)" d="M629 105 Q700 104 810 143 L902 143 L933 76 L1018 45 V-55 H1650 V553 H1150 Q957 543 818 452 L748 430 L596 375 L601 270 L643 205 Z"/>
-</svg>

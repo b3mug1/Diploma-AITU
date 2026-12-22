@@ -99,9 +99,9 @@ export function DashboardShell({
   return (
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
-        <a className="brand" href="/" aria-label="Lockera">
+        <a className="brand" href="/" aria-label="Qulyp">
           <Logo className="brand-mark" size={44} />
-          <span>Lockera<small>{t(roleNames[user.role] || user.role)}</small></span>
+          <span>Qulyp<small>{t(roleNames[user.role] || user.role)}</small></span>
         </a>
         <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>
           {sections.slice(0, hasMore ? PRIMARY_SECTIONS : undefined).map((item) => (
@@ -153,7 +153,7 @@ export function DashboardShell({
                 <button type="button" className="menu-item danger-text" onClick={onLogout} disabled={loggingOut}><Icon name="logout" />{loggingOut ? t('Выходим…') : t('Выйти из аккаунта')}</button>
               </div>}
             </div>
-            <span className="topbar-title" aria-hidden="true">Lockera</span>
+            <span className="topbar-title" aria-hidden="true">Qulyp</span>
             <LanguageSwitch />
             <ThemeToggle className="round-button topbar-theme" />
             <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
