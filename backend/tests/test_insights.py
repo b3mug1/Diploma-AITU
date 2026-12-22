@@ -153,6 +153,7 @@ def test_failed_mutation_does_not_leave_audit_event(client):
     assert client.get("/api/v1/admin/reports/summary").status_code == 401
 
 
+@pytest.mark.usefixtures("manual_assignment")
 def test_repair_report_counts_all_statuses_and_requires_admin(client):
     admin = login(client, "admin", "secure-password-123")
     technician_response = client.post(

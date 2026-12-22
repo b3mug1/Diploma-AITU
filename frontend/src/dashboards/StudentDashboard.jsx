@@ -250,7 +250,7 @@ export function StudentDashboard({ user, onLogout, loggingOut }) {
             <div><dt>{t('Результат')}</dt><dd>{serverText(item.resolution) || t('Пока не указан')}</dd></div>
             {item.reopen_comment && <div><dt>{t('Комментарий при возврате')}</dt><dd>{item.reopen_comment}</dd></div>}
           </dl>
-          {item.status === 'open' && <div className="student-actions">
+          {['open', 'assigned'].includes(item.status) && <div className="student-actions">
             <button type="button" className="secondary danger-text" disabled={busy} onClick={() => openDialog({ type: 'cancel', id: item.id })}>{t('Отменить заявку')}</button>
           </div>}
           {item.confirmed_at && <p className="student-actions">{t('Вы подтвердили ремонт')}</p>}

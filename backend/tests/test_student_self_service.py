@@ -32,7 +32,7 @@ def titles(client, headers):
     return [item["title"] for item in client.get(API + "/notifications", headers=headers).json()]
 
 
-def test_student_cancels_only_own_unassigned_request(client, admin, workflow, repair):  # noqa: F811
+def test_student_cancels_only_own_request_before_work_starts(client, admin, workflow, repair):  # noqa: F811
     student, other, tech_id, tech, _, locker, _ = workflow
     assert client.post(repair + "/cancel").status_code == 401
     assert client.post(repair + "/cancel", headers=other).status_code == 404
@@ -52,7 +52,18 @@ def test_student_cancels_only_own_unassigned_request(client, admin, workflow, re
         json={"locker_id": locker, "description": "Another synthetic fault"},
     )
     path = API + f"/repairs/{again.json()['id']}"
+    assert again.json()["status"] == "assigned"  # given to a technician at once
+    assert client.post(path + "/cancel", headers=student).status_code == 200
+    assert "Repair request cancelled" in titles(client, tech)
+
+    third = client.post(
+        API + "/repairs",
+        headers=student,
+        json={"locker_id": locker, "description": "Third synthetic fault"},
+    ).json()
+    path = API + f"/repairs/{third['id']}"
     client.post(path + "/assign", headers=admin, json={"technician_id": tech_id})
+    client.patch(path + "/status", headers=tech, json={"status": "in_progress"})
     assert client.post(path + "/cancel", headers=student).status_code == 409
 
 
@@ -101,6 +112,7 @@ def finish_again(client, path, tech):
     ).json()
 
 
+@pytest.mark.usefixtures("manual_assignment")
 def test_reopened_repair_waits_for_admin_if_technician_left(client, admin, workflow, repair):  # noqa: F811
     student, _, tech_id, tech, *_ = workflow
     finish(client, admin, repair, tech_id, tech)

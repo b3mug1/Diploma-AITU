@@ -34,6 +34,7 @@ def workflow(client, admin):
     return student, other, tech_id, tech, other_tech, locker, assignment
 
 
+@pytest.mark.usefixtures("manual_assignment")
 def test_repair_lifecycle_and_visibility(client, admin, workflow):
     student, other, tech_id, tech, other_tech, locker, assignment = workflow
     payload = {"locker_id": locker, "description": "Synthetic broken hinge"}

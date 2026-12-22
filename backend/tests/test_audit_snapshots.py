@@ -63,6 +63,7 @@ def test_assignment_created_snapshot(client, admin, records):
     }
 
 
+@pytest.mark.usefixtures("manual_assignment")
 def test_repair_transition_snapshots(client, admin, records):
     _, locker_id, technician_id = records
     path = create_repair(client, admin, locker_id)
@@ -107,6 +108,7 @@ def test_repair_transition_snapshots(client, admin, records):
 @pytest.mark.parametrize(
     "action", ["assignment.created", "repair.assigned", "repair.status_changed"]
 )
+@pytest.mark.usefixtures("manual_assignment")
 def test_audit_snapshots_roll_back_with_mutation(client, admin, records, db_factory, action):
     student_id, locker_id, technician_id = records
     if action == "assignment.created":

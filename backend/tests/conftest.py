@@ -83,3 +83,9 @@ def admin(client):
     )
     assert response.status_code == 200
     return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+@pytest.fixture
+def manual_assignment(monkeypatch):
+    """Keep new requests open, as when no technician is free, to test assigning by hand."""
+    monkeypatch.setattr("app.api.repairs._auto_assign", lambda db, repair, actor: None)

@@ -1,5 +1,7 @@
 """Unread notification counter, list search and X-Total-Count header."""
 
+import pytest
+
 from tests.test_repairs import API, account
 
 
@@ -90,6 +92,7 @@ def test_assignment_search_and_total_header(client, admin):
     assert client.get(API + "/assignments", headers=tech).status_code == 403
 
 
+@pytest.mark.usefixtures("manual_assignment")
 def test_repair_search_and_total_header(client, admin):
     students, lockers = setup_data(client, admin)
     tech_id, tech = account(client, admin, "repair-tech", "technician")

@@ -1,16 +1,26 @@
 """Authentication and administrator-managed accounts (no public registration)."""
 
 import ipaddress
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.common import _commit_or_conflict, _literal_contains
-from app.api.schemas import Login, PasswordChange, PasswordReset, TokenRead, UserCreate, UserRead
+from app.api.schemas import (
+    IssuedAccounts,
+    Login,
+    PasswordChange,
+    PasswordReset,
+    StudentAccountsRequest,
+    TokenRead,
+    UserCreate,
+    UserRead,
+)
 from app.core.config import SESSION_HOURS
 from app.core.security import (
     admin_user,
@@ -142,6 +152,60 @@ def create_user(
     _commit_or_conflict(db, "Username or student account already exists.")
     db.refresh(user)
     return user
+
+
+# Password hashing is deliberately slow, so one request handles a limited batch.
+ACCOUNT_BATCH = 25
+
+
+def _free_username(db: Session, student: Student) -> str:
+    base = re.sub(r"[^a-z0-9_.-]", "", student.student_code.lower())[:48] or "student"
+    username, suffix = base, student.id
+    while db.scalar(select(User.id).where(User.username == username)):
+        username, suffix = f"{base}.{suffix}", suffix + 1
+    return username
+
+
+@router.post("/users/student-accounts", response_model=IssuedAccounts, status_code=201)
+def create_student_accounts(
+    payload: StudentAccountsRequest,
+    response: Response,
+    admin: User = Depends(admin_user),
+    db: Session = Depends(get_db),
+):
+    """Create accounts, with random passwords, for students who have none yet."""
+    missing = select(Student).where(
+        Student.id > payload.after_id,
+        ~select(User.id).where(User.student_id == Student.id).exists(),
+    )
+    issued = []
+    for student in db.scalars(missing.order_by(Student.id).limit(ACCOUNT_BATCH)).all():
+        password = secrets.token_urlsafe(9)
+        user = User(
+            username=_free_username(db, student),
+            password_hash=hash_password(password),
+            role=Role.STUDENT,
+            student_id=student.id,
+        )
+        db.add(user)
+        try:
+            db.flush()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(409, "Username or student account already exists.") from exc
+        record_event(db, admin, "user.created", "user", user.id)
+        issued.append(
+            {
+                "student_code": student.student_code,
+                "full_name": student.full_name,
+                "username": user.username,
+                "password": password,
+            }
+        )
+    _commit_or_conflict(db, "Username or student account already exists.")
+    remaining = db.scalar(select(func.count()).select_from(missing.subquery()))
+    response.headers["Cache-Control"] = "no-store"
+    return {"accounts": issued, "remaining": remaining}
 
 
 @router.get(

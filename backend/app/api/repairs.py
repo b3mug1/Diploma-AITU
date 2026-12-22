@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.common import (
@@ -93,6 +93,41 @@ def _require_no_active_repair(db, locker):
         raise HTTPException(409, "Locker already has an active repair request.")
 
 
+def _auto_assign(db, repair, actor):
+    """Give an open request to the active technician with the fewest unfinished ones."""
+    technician = db.scalar(
+        select(User)
+        .outerjoin(
+            RepairRequest,
+            and_(
+                RepairRequest.technician_id == User.id,
+                RepairRequest.status.in_(ACTIVE_REPAIRS),
+            ),
+        )
+        .where(User.role == Role.TECHNICIAN, User.is_active)
+        .group_by(User.id)
+        .order_by(func.count(RepairRequest.id), User.id)
+        .limit(1)
+    )
+    if technician is None:
+        return  # stays open until an administrator assigns somebody
+    before = _repair_snapshot(repair)
+    repair.technician_id = technician.id
+    repair.status = RepairStatus.ASSIGNED
+    record_event(
+        db,
+        actor,
+        "repair.auto_assigned",
+        "repair",
+        repair.id,
+        before=before,
+        after=_repair_snapshot(repair),
+    )
+    notify_user(
+        db, technician.id, "Repair assigned", f"Repair request #{repair.id} is assigned to you."
+    )
+
+
 def visible_repairs(user):
     statement = select(RepairRequest)
     if user.role == Role.STUDENT:
@@ -129,6 +164,7 @@ def create_repair(
     _flush_or_conflict(db, "An active repair request already exists.")
     record_event(db, user, "repair.created", "repair", repair.id)
     notify_admins(db, "New repair request", f"Repair request #{repair.id} was created.", user.id)
+    _auto_assign(db, repair, user)
     _commit_or_conflict(db, "An active repair request already exists.")
     db.refresh(repair)
     return repair
@@ -287,10 +323,10 @@ def _own_repair_for_update(db, repair_id, user):
 def cancel_own_repair(
     repair_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
-    """Let the reporter withdraw a request until a technician gets it."""
+    """Let the reporter withdraw a request until work on it starts."""
     repair, locker = _own_repair_for_update(db, repair_id, user)
-    if repair.status != RepairStatus.OPEN:
-        raise HTTPException(409, "Only a request without a technician can be cancelled.")
+    if repair.status not in (RepairStatus.OPEN, RepairStatus.ASSIGNED):
+        raise HTTPException(409, "Only a request that is not yet in progress can be cancelled.")
     before = _repair_snapshot(repair)
     repair.status = RepairStatus.CANCELLED
     repair.resolution = "Cancelled by the student."
@@ -305,6 +341,13 @@ def cancel_own_repair(
         before=before,
         after=_repair_snapshot(repair),
     )
+    if repair.technician_id:
+        notify_user(
+            db,
+            repair.technician_id,
+            "Repair request cancelled",
+            f"Repair request #{repair.id} was cancelled by the student.",
+        )
     notify_admins(
         db,
         "Repair request cancelled",
@@ -369,6 +412,8 @@ def give_repair_feedback(
         before=before,
         after=_repair_snapshot(repair),
     )
+    if not payload.fixed and repair.status == RepairStatus.OPEN:
+        _auto_assign(db, repair, user)
     _commit_or_conflict(db, "An active repair request already exists.")
     db.refresh(repair)
     return repair

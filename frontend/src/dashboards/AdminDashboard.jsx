@@ -11,6 +11,9 @@ import { serverText, t } from '../i18n/i18n';
 import { useRouteTab } from '../routing';
 import { AttentionPanel } from '../ui/AttentionPanel';
 
+import { PAGE_SIZE, Pagination } from '../ui/Pagination';
+import { issueStudentAccounts } from '../api/studentAccounts';
+
 const tabs = [
   { id: 'lockers', label: 'Шкафчики', icon: 'lockers' },
   { id: 'students', label: 'Студенты', icon: 'students' },
@@ -18,31 +21,6 @@ const tabs = [
   { id: 'repairs', label: 'Ремонт', icon: 'repairs' },
   { id: 'users', label: 'Учётные записи', icon: 'users' },
 ];
-
-const PAGE_SIZE = 15;
-
-// Page numbers around the current one, with gaps marked as null.
-function pageNumbers(current, total) {
-  const pages = [];
-  for (let n = 1; n <= total; n += 1) {
-    if (n === 1 || n === total || Math.abs(n - current) <= 2 || total <= 9) {
-      if (pages.length && n - pages[pages.length - 1] > 1) pages.push(null);
-      pages.push(n);
-    }
-  }
-  return pages;
-}
-
-function Pagination({ page, total, onChange }) {
-  if (total <= 1) return null;
-  return <nav className="pagination" aria-label={t('Страницы')}>
-    <button type="button" className="text-button" disabled={page === 1} onClick={() => onChange(page - 1)} aria-label={t('Предыдущая страница')}>‹</button>
-    {pageNumbers(page, total).map((n, i) => n === null
-      ? <span key={`gap-${i}`} className="pagination-gap">…</span>
-      : <button key={n} type="button" className="text-button" aria-current={n === page ? 'page' : undefined} onClick={() => onChange(n)}>{n}</button>)}
-    <button type="button" className="text-button" disabled={page === total} onClick={() => onChange(page + 1)} aria-label={t('Следующая страница')}>›</button>
-  </nav>;
-}
 
 const isOverdue = (assignment) => !assignment.ended_at && Boolean(assignment.due_date) && new Date(`${assignment.due_date}T23:59:59`) < new Date();
 const isReturned = (repair) => Boolean(repair.reopen_comment) && ['open', 'assigned', 'in_progress'].includes(repair.status);
@@ -204,12 +182,29 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       setDialog(null);
       const refreshed = await load({ only: listsChangedBy[path.split('/')[1]] });
       setNotice(refreshed ? successMessage : `${successMessage} ${t('Список не обновился — нажмите «Обновить».')}`);
+      return true;
     } catch (e) {
       setError(e.message);
       // A conflict usually means the registry changed meanwhile; refresh the
       // available lockers so the confirmation dialog shows current data.
       if (e.status === 409) await load({ quiet: true });
     } finally {
+      setBusy(false);
+    }
+  }
+
+  const lastStudentId = () => Math.max(0, ...data.students.map((item) => item.id));
+
+  async function issueAccounts(afterId) {
+    setBusy(true);
+    setError('');
+    try {
+      const count = await issueStudentAccounts(afterId);
+      if (count) setNotice(t('Создано аккаунтов: {n}. Файл с паролями скачан, сохраните его: повторно пароли не показываются.', { n: count }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      await load({ only: ['users'] });
       setBusy(false);
     }
   }
@@ -256,12 +251,14 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     setError('');
     setNotice('');
     setImportErrors(null);
+    const before = lastStudentId();
     try {
       const csv = await readFileText(file);
       const result = await importCsv(entity, csv);
       setDialog(null);
       const refreshed = await load({ only: listsChangedBy[entity] });
       setNotice(`${t('Импортировано записей: {n}.', { n: result?.created ?? 0 })}${refreshed ? '' : ` ${t('Список не обновился — нажмите «Обновить».')}`}`);
+      if (entity === 'students' && result?.created) await issueAccounts(before);
     } catch (e) {
       setImportErrors(Array.isArray(e.detail?.errors) ? e.detail.errors : null);
       setError(e.message);
@@ -277,7 +274,8 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       const body = buildLocker(values);
       if (body) await save('/lockers', body);
     } else if (dialog === 'students') {
-      await save('/students', buildStudent(values));
+      const before = lastStudentId();
+      if (await save('/students', buildStudent(values))) await issueAccounts(before);
     } else if (dialog?.type === 'edit-locker') {
       const body = buildLocker(values, true);
       if (body) await save(`/lockers/${dialog.locker.id}`, body, 'PATCH');
@@ -327,6 +325,17 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       }
       await save(`/users/${dialog.account.id}/reset-password`, { new_password: values.new_password });
     }
+  }
+
+  const studentsWithoutAccount = () => {
+    const linked = new Set(data.users.map((item) => item.student_id));
+    return data.students.filter((item) => !linked.has(item.id)).length;
+  };
+
+  async function issueMissingAccounts() {
+    if (!window.confirm(t('Создать аккаунты для {n} студентов и скачать файл с паролями?', { n: studentsWithoutAccount() }))) return;
+    setNotice('');
+    await issueAccounts(0);
   }
 
   async function deactivate(account) {
@@ -424,7 +433,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           title: t('Недоступные шкафчики'), actions: [{ label: t('Показать'), onClick: () => { setView('table'); setLockerFilter('out_of_service'); } }] },
       ]} />}
 
-      <section className="stats" aria-label={t('Сводка реестра')}>
+      {tab === 'lockers' && <section className="stats" aria-label={t('Сводка реестра')}>
         {[
           [t('Шкафчиков'), data.lockers.length, t('Всего в реестре'), 'lockers', '#1b6ef3'],
           [t('Свободны'), countBy(data.lockers, 'available'), t('Доступны для назначения'), 'check', '#12a150'],
@@ -433,7 +442,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         ].map(([label, value, hint, icon, tone]) => (
           <article key={label} data-reveal style={{ '--tone': tone }}><div className="stat-label">{label}<span className="stat-icon"><Icon name={icon} /></span></div><strong>{skeleton ? '—' : <CountUp value={value} />}</strong><small>{hint}</small></article>
         ))}
-      </section>
+      </section>}
 
       {tab === 'lockers' && (skeleton ? <CardsSkeleton /> : data.lockers.length > 0 && <div className="charts">
         <Donut title={t('Статусы шкафчиков')} caption={t('шкафчиков')} segments={lockerSegments} />
@@ -454,6 +463,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
             <button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button>
             {createLabel[tab] && <button className="submit" disabled={loading || busy} onClick={() => openDialog(tab === 'assignments' ? { type: 'assignments' } : tab)}>+ {createLabel[tab]}</button>}
             {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>{t('Импорт CSV')}</button>}
+            {tab === 'users' && studentsWithoutAccount() > 0 && <button className="secondary" disabled={loading || busy} onClick={issueMissingAccounts}><Icon name="students" size={16} />{t('Аккаунты студентам')} ({studentsWithoutAccount()})</button>}
             {exportPaths[tab] && <button className="secondary" disabled={loading || busy} onClick={() => exportRegistry(tab)}><Icon name="download" size={16} />{t('Экспорт CSV')}</button>}
             {tab === 'assignments' && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'allocate' })}><Icon name="students" size={16} />{t('Распределить по приоритету')}</button>}
             {tab === 'assignments' && <button className="secondary danger-text" disabled={loading || busy || selected.length === 0} onClick={() => openDialog({ type: 'end-bulk', assignmentIds: selected })}>{t('Завершить выбранные')}{selected.length > 0 ? ` (${selected.length})` : ''}</button>}

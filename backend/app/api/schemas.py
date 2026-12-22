@@ -131,6 +131,24 @@ class Login(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class StudentAccountsRequest(BaseModel):
+    after_id: int = Field(default=0, ge=0)
+
+
+class IssuedAccount(BaseModel):
+    """Shown once, right after creation: only the password hash is stored."""
+
+    student_code: str
+    full_name: str
+    username: str
+    password: str
+
+
+class IssuedAccounts(BaseModel):
+    accounts: list[IssuedAccount]
+    remaining: int
+
+
 class UserCreate(Login):
     password: str = Field(min_length=12, max_length=128)
     role: Role

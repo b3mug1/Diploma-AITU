@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { unreadNotificationCount } from '../api/api';
 import { ChangePasswordDialog } from '../auth/ChangePasswordDialog';
 import { NotificationsPanel } from '../insights/NotificationsPanel';
+import { NotificationsPreview } from '../insights/NotificationsPreview';
 import { insightNavigation } from '../insights/insightNavigation';
 import { AuditPanel } from '../insights/AuditPanel';
 import { ReportsPanel } from '../insights/ReportsPanel';
@@ -47,20 +48,23 @@ export function DashboardShell({
   const [unread, setUnread] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const bell = useRef(null);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const menu = useRef(null);
   const bar = useRef(null);
   useEffect(() => {
-    if (!menuOpen && !moreOpen) return undefined;
+    if (!menuOpen && !moreOpen && !bellOpen) return undefined;
     const dismiss = (event) => {
       if (event.type === 'keydown' && event.key !== 'Escape') return;
       if (event.type === 'keydown' || !menu.current?.contains(event.target)) setMenuOpen(false);
       if (event.type === 'keydown' || !bar.current?.contains(event.target)) setMoreOpen(false);
+      if (event.type === 'keydown' || !bell.current?.contains(event.target)) setBellOpen(false);
     };
     document.addEventListener('pointerdown', dismiss);
     document.addEventListener('keydown', dismiss);
     return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', dismiss); };
-  }, [menuOpen, moreOpen]);
+  }, [menuOpen, moreOpen, bellOpen]);
   useEffect(() => {
     let active = true;
     const refresh = () => {
@@ -92,6 +96,7 @@ export function DashboardShell({
   }
   function open(id) {
     setMoreOpen(false);
+    setBellOpen(false);
     if (extraNavigation.some(extra => extra.id === id)) navigate(`/${id}`);
     else if (onTabChange) onTabChange(id);
     else navigate(`/${id}`);
@@ -156,9 +161,12 @@ export function DashboardShell({
             <span className="topbar-title" aria-hidden="true">Qulyp</span>
             <LanguageSwitch />
             <ThemeToggle className="round-button topbar-theme" />
-            <button type="button" className="round-button" aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => open('notifications')}>
-              <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
-            </button>
+            <div className="bell" ref={bell}>
+              <button type="button" className="round-button" aria-expanded={bellOpen} aria-label={t('Открыть уведомления, непрочитанных: {n}', { n: unread })} onClick={() => setBellOpen(value => !value)}>
+                <Icon name="notifications" size={20} />{unread > 0 && <i className="dot" />}
+              </button>
+              {bellOpen && <NotificationsPreview onShowAll={() => open('notifications')} />}
+            </div>
           </div>
           <div className="heading">
             <h1>{greeting && !insightTab && !notFound ? <>{t('Привет, {name}', { name: user.username })} <span className="wave" aria-hidden="true">👋</span></> : visibleTitle}</h1>
