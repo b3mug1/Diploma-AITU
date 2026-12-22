@@ -16,9 +16,14 @@ export function pathSection(pathname = window.location.pathname) {
   return pathname.replace(/^\/+|\/+$/g, '');
 }
 
+/** "/l/<number>": the address printed on a locker sticker. */
+export function isStickerPath(pathname = window.location.pathname) {
+  return /^\/l\/[^/]+\/?$/.test(pathname);
+}
+
 export function isKnownPath(pathname = window.location.pathname) {
   const section = pathSection(pathname);
-  return section === '' || knownSections.includes(section);
+  return section === '' || knownSections.includes(section) || isStickerPath(pathname);
 }
 
 export function navigate(path, { replace = false } = {}) {

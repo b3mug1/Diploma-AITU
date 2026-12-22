@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { exportCsv, importCsv, listAll, request } from '../api/api';
+import { QrSheetDialog } from '../ui/QrSheetDialog';
 import { DashboardShell, EmptyState, Feedback, formatDate, formatDay, StatusBadge } from '../layout/DashboardShell';
 import { Donut } from '../ui/Donut';
 import { Icon } from '../ui/Icon';
@@ -134,8 +135,9 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [view, setView] = useState('table');
   const [page, setPage] = useState(1);
 
-  useEffect(() => { setSearch(''); setSelected([]); }, [tab]);
+  useEffect(() => { setSearch(scannedSearch.current); scannedSearch.current = ''; setSelected([]); }, [tab]);
   useEffect(() => { setPage(1); }, [tab, search, lockerFilter]);
+  const scannedSearch = useRef('');
   const skeleton = useSkeleton(loading);
 
   function openDialog(next) {
@@ -391,6 +393,18 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const selectableAssignments = tab === 'assignments' ? pageRows.filter((item) => !item.ended_at) : [];
   const allSelected = selectableAssignments.length > 0 && selectableAssignments.every((item) => selected.includes(item.id));
 
+  function scanCode(code) {
+    const found = data.lockers.find((item) => item.locker_number.toLowerCase() === code.toLowerCase());
+    setTab('lockers');
+    setSelected([]);
+    setView('table');
+    if (!found) { setSearch(''); setNotice(''); setError(t('Шкафчик «{code}» не найден', { code })); return; }
+    setError('');
+    if (tab === 'lockers') setSearch(found.locker_number);
+    else scannedSearch.current = found.locker_number;
+    setNotice(t('Найден шкафчик {code}', { code: found.locker_number }));
+  }
+
   const title = t(tabs.find((item) => item.id === tab)?.label || t('Шкафчики'));
   const showMap = tab === 'lockers' && view === 'map';
   const places = data.lockers.reduce((sum, item) => sum + lockerCapacity(item.locker_type), 0);
@@ -416,6 +430,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
       greeting={tab === 'lockers'}
       title={title} subtitle={t('Администрирование реестров, назначений и заявок на ремонт.')}
       navigation={tabs} activeTab={tab} onTabChange={setTab}
+      onScanCode={scanCode} scanReady={!loading}
     >
       {tab === 'lockers' && !skeleton && <AttentionPanel items={[
         { id: 'unassigned', tone: 'bad', count: data.repairs.filter((item) => item.status === 'open').length,
@@ -460,6 +475,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
               <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}><Icon name="table" size={16} />{t('Таблица')}</button>
               <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}><Icon name="grid" size={16} />{t('Карта')}</button>
             </div>}
+            {tab === 'lockers' && <button className="secondary" disabled={loading || busy || rows.length === 0} onClick={() => openDialog({ type: 'qr-sheet' })}><Icon name="qr" size={16} />{t('QR-наклейки')}</button>}
             <button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button>
             {createLabel[tab] && <button className="submit" disabled={loading || busy} onClick={() => openDialog(tab === 'assignments' ? { type: 'assignments' } : tab)}>+ {createLabel[tab]}</button>}
             {(tab === 'lockers' || tab === 'students') && <button className="secondary" disabled={loading || busy} onClick={() => openDialog({ type: 'import-csv', entity: tab })}>{t('Импорт CSV')}</button>}
@@ -498,11 +514,12 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
         {!skeleton && rows.length === 0 && <EmptyState title={search ? t('Совпадений нет') : t('Записей пока нет')} detail={search ? t('Измените поисковый запрос.') : t('Добавьте первую запись или обновите список.')} />}
       </section>
 
+      {dialog?.type === 'qr-sheet' && <QrSheetDialog lockers={rows} onClose={() => setDialog(null)} />}
       {dialog?.type === 'allocate' && <AllocationDialog
         busy={busy} error={error} onClose={() => setDialog(null)}
         onConfirm={(items) => save('/allocations/confirm', { items }, 'POST', t('Назначено студентов: {n}.', { n: items.length }))}
       />}
-      {dialog && dialog.type !== 'allocate' && <AdminDialog
+      {dialog && !['allocate', 'qr-sheet'].includes(dialog.type) && <AdminDialog
         dialog={dialog} data={data} user={user} availableLockers={availableLockers}
         activeTechnicians={activeTechnicians} busy={busy} error={error} importErrors={importErrors}
         onClose={() => setDialog(null)} onSubmit={submitDialog}

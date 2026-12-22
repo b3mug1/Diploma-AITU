@@ -29,6 +29,8 @@ describe('routing', () => {
     expect(isKnownPath('/lockers')).toBe(true);
     expect(isKnownPath('/efefe')).toBe(false);
     expect(isKnownPath('/lockers/12')).toBe(false);
+    expect(isKnownPath('/l/A-12')).toBe(true); // a locker sticker
+    expect(isKnownPath('/l/A-12/extra')).toBe(false);
   });
 
   it('keeps the open section in the address bar and follows the back button', () => {

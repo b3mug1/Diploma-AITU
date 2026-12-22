@@ -17,7 +17,7 @@ flowchart LR
 
 | Part | Technology | Notes |
 |---|---|---|
-| Frontend | React 18, Vite, plain CSS, Anime.js | Single-page app without a router: the screen depends on the role. Own dependency-free i18n (ru, kk, en), light and dark theme. |
+| Frontend | React 18, Vite, plain CSS, Anime.js | Single-page app without a router: the screen depends on the role. Own dependency-free i18n (ru, kk, en), light and dark theme, QR scanner (`jsqr`) and QR generator (`qrcode`) running in the browser. |
 | Backend | Python 3.11+, FastAPI, Pydantic, SQLAlchemy | Routers in `backend/app/api`, models in `app/db/models.py`, shared logic in `app/services` (audit, notifications, assignment terms). |
 | Database | SQLite locally, PostgreSQL in Docker Compose | Schema is changed only through hand-written Alembic migrations. |
 | Deployment | Docker Compose, nginx, Caddy, AWS EC2 | `docker-compose.prod.yml` for production, `compose.yaml` locally. Caddy is shared with another project and is never replaced as a whole. |
@@ -63,6 +63,10 @@ stateDiagram-v2
 ```
 
 Each step creates notifications for the people concerned and an audit event with the state before and after.
+
+### QR codes
+
+A sticker contains only `https://<site>/l/<locker number>`. Opening it, or scanning it in the app, leads to a role-specific action after sign-in (administrator: the locker in the registry; student: repair form for own locker; technician: queue filtered by the locker). The sticker gives no access by itself.
 
 ## Cross-cutting rules
 

@@ -228,6 +228,15 @@ motion.
 
 The button next to the language switch (on phones, in the account menu) toggles the dark theme. Until a choice is made the theme follows the device; the choice is kept in the browser. Colors are tokens in `:root` and `:root[data-theme='dark']` in `src/styles/styles.css`: use them instead of literal colors.
 
+## QR codes for lockers
+
+A sticker holds the address `https://<site>/l/<locker number>` and nothing else, so it grants no access: the page still needs a sign-in and the backend still checks roles.
+
+- Administrator: the **QR stickers** button on the lockers screen opens a printable sheet for the lockers in the current list.
+- Everyone: the scan button in the top bar reads a sticker with the camera (HTTPS is required) or takes the number typed by hand. An administrator gets the locker found in the registry, a student gets the repair form for their own locker, a technician gets their queue filtered by the locker.
+- Opening a sticker address with the phone camera does the same after sign-in.
+- Encoding and decoding run in the browser (`qrcode`, `jsqr`); no backend changes.
+
 ## Assignment terms
 
 Every assignment lasts until the end of the academic year, the same day for everyone (`ACADEMIC_YEAR_END`, `MM-DD`, default `06-30`, set on the backend). The API returns it as `due_date` for active assignments; students see it on their locker card and administrators in the assignments table with an *Overdue* mark. A student gets a notification at 30, 7 and 1 days before the date and one after it; nothing is ended automatically. Reminders are created when the student's notifications are read, once per stage.
