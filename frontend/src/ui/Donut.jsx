@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
 import { motionEnabled } from './motion';
 
-const RADIUS = 52;
+const RADIUS = 60;
 const LENGTH = 2 * Math.PI * RADIUS;
-const GAP = 3;
+// Room for the two round caps plus a visible break between arcs.
+const GAP = 11;
 
 /** Ring chart with a labelled legend, so no value is carried by colour alone. */
 export function Donut({ title, caption, segments }) {
