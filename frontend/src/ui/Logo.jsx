@@ -1,22 +1,24 @@
-import React, { useId } from 'react';
+import React from 'react';
 
-/** The Qulyp mark: a locker door with a keyhole. Same drawing as public/brand/qulyp-mark.svg. */
-export function Logo({ className, size = 40 }) {
-  const gradient = `logo-${useId().replace(/\W/g, '')}`;
+const SQUARES = [[11, 19], [26, 19], [41, 19], [11, 34], [41, 34], [11, 49], [26, 49]];
+
+/**
+ * The Qulyp mark: a "Q" with a padlock shackle, in the current text colour.
+ * `solid` is the small-size drawing (menu, tab), as in public/brand/qulyp-mark.svg;
+ * otherwise the Q is made of locker doors, as in public/brand/qulyp-logo.svg.
+ */
+export function Logo({ className, size = 40, solid = false }) {
   return (
-    <svg className={className} viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2b2b2f" />
-          <stop offset="1" stopColor="#0b0b0c" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="18" fill={`url(#${gradient})`} />
-      <rect x="17" y="12" width="30" height="40" rx="7" fill="#fff" />
-      <rect x="24" y="19" width="16" height="3" rx="1.5" fill="#0b0b0c" opacity=".2" />
-      <rect x="24" y="25" width="16" height="3" rx="1.5" fill="#0b0b0c" opacity=".28" />
-      <circle cx="32" cy="38" r="4.6" fill="#0d0e12" />
-      <path d="M30.3 40.5h3.4l1.1 7h-5.6z" fill="#0d0e12" />
+    <svg className={className} viewBox="0 0 64 68" width={size} height={Math.round((size * 68) / 64)} fill="currentColor" aria-hidden="true" focusable="false">
+      {solid ? <>
+        <path d="M22 22V14a10 10 0 0 1 20 0v8" fill="none" stroke="currentColor" strokeWidth="6" />
+        <path fillRule="evenodd" d="M21 19h22a10 10 0 0 1 10 10v23a10 10 0 0 1-10 10H21a10 10 0 0 1-10-10V29a10 10 0 0 1 10-10zm4 13a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V34a2 2 0 0 0-2-2z" />
+        <path d="M37 45l18 18" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
+      </> : <>
+        <path d="M22 20v-7a10 10 0 0 1 20 0v7" fill="none" stroke="currentColor" strokeWidth="5" />
+        {SQUARES.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="12" height="12" rx="3" />)}
+        <rect x="45" y="45" width="10" height="22" rx="3" transform="rotate(-45 50 56)" />
+      </>}
     </svg>
   );
 }

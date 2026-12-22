@@ -100,7 +100,7 @@ export function DashboardShell({
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`} ref={app}>
       <aside className="sidebar" ref={bar}>
         <a className="brand" href="/" aria-label="Qulyp">
-          <Logo className="brand-mark" size={44} />
+          <Logo className="brand-mark" size={40} solid />
           <span>Qulyp<small>{t(roleNames[user.role] || user.role)}</small></span>
         </a>
         <nav aria-label={t('Разделы')} className={moreOpen ? 'is-open' : ''}>

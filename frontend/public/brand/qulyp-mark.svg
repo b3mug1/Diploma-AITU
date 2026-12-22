@@ -1,17 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Qulyp">
-  <defs>
-    <linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b2b2f"/>
-      <stop offset="1" stop-color="#0b0b0c"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="18" fill="url(#lk-bg)"/>
-  <!-- locker door -->
-  <rect x="17" y="12" width="30" height="40" rx="7" fill="#fff"/>
-  <!-- vents -->
-  <rect x="24" y="19" width="16" height="3" rx="1.5" fill="#0b0b0c" opacity=".28"/>
-  <rect x="24" y="25" width="16" height="3" rx="1.5" fill="#0b0b0c" opacity=".28"/>
-  <!-- keyhole -->
-  <circle cx="32" cy="38" r="4.6" fill="#0d0e12"/>
-  <path d="M30.300 40.500h3.400l1.100 7h-5.600z" fill="#0d0e12"/>
+  <rect width="64" height="64" rx="16" fill="#0b0b0c"/>
+  <g transform="translate(6.4 4.8) scale(0.8)">
+    <path d="M22 22V14a10 10 0 0 1 20 0v8" fill="none" stroke="#fff" stroke-width="6"/>
+    <path fill="#fff" fill-rule="evenodd" d="M21 19h22a10 10 0 0 1 10 10v23a10 10 0 0 1-10 10H21a10 10 0 0 1-10-10V29a10 10 0 0 1 10-10zm4 13a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V34a2 2 0 0 0-2-2z"/>
+    <path d="M37 45l18 18" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  </g>
 </svg>

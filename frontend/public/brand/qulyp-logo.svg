@@ -1,15 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 64" width="250" height="64" role="img" aria-label="Qulyp">
-  <defs>
-    <linearGradient id="lk-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b2b2f"/>
-      <stop offset="1" stop-color="#0b0b0c"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="18" fill="url(#lk-bg)"/>
-  <rect x="17" y="12" width="30" height="40" rx="7" fill="#fff"/>
-  <rect x="24" y="19" width="16" height="3" rx="1.5" fill="#0b0b0c" opacity=".28"/>
-  <rect x="24" y="25" width="16" height="3" rx="1.5" fill="#0b0b0c" opacity=".28"/>
-  <circle cx="32" cy="38" r="4.600" fill="#0d0e12"/>
-  <path d="M30.300 40.500h3.400l1.100 7h-5.600z" fill="#0d0e12"/>
-  <text x="80" y="44" font-family="Onest, Inter, 'Segoe UI', system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.200" fill="#0d0e12">Qulyp</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 68" width="196" height="68" role="img" aria-label="Qulyp">
+  <path d="M22 20v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#0b0b0c" stroke-width="5"/>
+  <g fill="#0b0b0c"><rect x="11" y="19" width="12" height="12" rx="3"/><rect x="26" y="19" width="12" height="12" rx="3"/><rect x="41" y="19" width="12" height="12" rx="3"/><rect x="11" y="34" width="12" height="12" rx="3"/><rect x="41" y="34" width="12" height="12" rx="3"/><rect x="11" y="49" width="12" height="12" rx="3"/><rect x="26" y="49" width="12" height="12" rx="3"/><rect x="45" y="45" width="10" height="22" rx="3" transform="rotate(-45 50 56)"/></g>
+  <text x="80" y="53" font-family="Onest, Inter, 'Segoe UI', system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.2" fill="#0b0b0c">Qulyp</text>
 </svg>
