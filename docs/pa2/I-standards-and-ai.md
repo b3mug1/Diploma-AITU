@@ -37,4 +37,4 @@ The mapping is based on the public overviews of the standards (ISO Online Browsi
 
 AI use: Claude (Anthropic) drafted documents, the PoC test and diagrams and implemented FR-21.
 
-Before submission each team member must read the components, run the tests and confirm this statement; the team is responsible for the content. Tests reported in F were run on 21 Dec 2026 with the AI tool. All figures that come from outside sources (salary rate, server price) are listed with their source in C-risk-register.md. No personal data of real students was given to the AI tool.
+Before submission each team member must read the components, run the tests and confirm this statement; the team is responsible for the content. Tests reported in F were run on 24 Dec 2026 with the AI tool. All figures that come from outside sources (salary rate, server price) are listed with their source in C-risk-register.md. No personal data of real students was given to the AI tool.

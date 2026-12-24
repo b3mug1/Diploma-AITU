@@ -27,20 +27,20 @@ Run from `backend/` (see the main README for setup):
 python -m pytest -q tests/test_access_matrix.py
 ```
 
-## Result (21 December 2026)
+## Result (24 December 2026)
 
 | Test | Result |
 |---|---|
-| `test_route_inventory_is_not_empty` (29 administrator routes, 45 protected routes found) | passed |
-| `test_every_admin_route_rejects_other_roles[student_a]` — 29 routes | passed |
-| `test_every_admin_route_rejects_other_roles[tech_a]` — 29 routes | passed |
-| `test_every_protected_route_rejects_anonymous_calls` — 45 routes | passed |
+| `test_route_inventory_is_not_empty` (30 administrator routes, 46 protected routes found) | passed |
+| `test_every_admin_route_rejects_other_roles[student_a]` — 30 routes | passed |
+| `test_every_admin_route_rejects_other_roles[tech_a]` — 30 routes | passed |
+| `test_every_protected_route_rejects_anonymous_calls` — 46 routes | passed |
 | `test_students_and_technicians_cannot_reach_foreign_records` | passed |
 | `test_no_response_exposes_password_or_token_material` | passed |
 
-`6 passed` in about 9 s on a laptop (Windows 11, Python 3.15, SQLite). The whole backend suite with the new file: `168 passed, 6 skipped` (the 6 PostgreSQL tests are skipped without `TEST_DATABASE_URL` and run in CI).
+`6 passed` in about 9 s on a laptop (Windows 11, Python 3.15, SQLite). The whole backend suite with the new file: `170 passed, 6 skipped` (the 6 PostgreSQL tests are skipped without `TEST_DATABASE_URL` and run in CI).
 
-**Verdict: pass.** 103 forbidden calls (29 + 29 + 45) were all rejected, and no foreign record or secret appeared.
+**Verdict: pass.** 106 forbidden calls (30 + 30 + 46) were all rejected, and no foreign record or secret appeared.
 
 ## Effect on the design
 

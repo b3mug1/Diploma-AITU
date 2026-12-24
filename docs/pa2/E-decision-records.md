@@ -13,7 +13,7 @@ Each record names the requirements of [A-srs.md](A-srs.md) it serves. Status of 
 
 ## ADR-1. Where access control is enforced
 
-**Context.** Three roles see different data (FR-3, FR-12), and the charter requires that 100 % of cross-role attempts are rejected (SC2, NFR-1). Personal data must not leak through any response (NFR-2). The API has 45 protected routes, 29 of them for administrators only.
+**Context.** Three roles see different data (FR-3, FR-12), and the charter requires that 100 % of cross-role attempts are rejected (SC2, NFR-1). Personal data must not leak through any response (NFR-2). The API has 46 protected routes, 30 of them for administrators only.
 
 **Options.**
 1. Hide actions in the React interface and trust the client.
@@ -54,7 +54,7 @@ Each record names the requirements of [A-srs.md](A-srs.md) it serves. Status of 
 2. Random opaque bearer token; only its SHA-256 digest is stored in `auth_sessions` with an expiry time.
 3. Server-side session cookie (`HttpOnly`, `SameSite`).
 
-**Decision.** Option 2. A JWT stays valid until it expires, so FR-19 would need a revocation list, which removes its advantage. An opaque token is deleted with the session row, so deactivation and logout take effect on the next request (TC-15, TC-16). Storing only the digest means a database copy does not reveal usable tokens. Option 3 is equally revocable but needs CSRF protection for every state-changing request, which adds work on all 29 administrator routes.
+**Decision.** Option 2. A JWT stays valid until it expires, so FR-19 would need a revocation list, which removes its advantage. An opaque token is deleted with the session row, so deactivation and logout take effect on the next request (TC-15, TC-16). Storing only the digest means a database copy does not reveal usable tokens. Option 3 is equally revocable but needs CSRF protection for every state-changing request, which adds work on all 30 administrator routes.
 
 **Consequences.**
 - Cost: one database read per request to check the session.
