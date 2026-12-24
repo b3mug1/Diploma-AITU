@@ -37,6 +37,9 @@ The backlog below is the ordered list that is entered on the YouTrack board of t
 | B-26 | Load test on a PostgreSQL staging copy | NFR-4 | Should | 6 | 6 | To do | Amanbek Nazarbek |
 | B-27 | Daily backups and restore check | NFR-9 | Should | 8 | 2 | Done, restore drill on server | Amanbek Nazarbek |
 | B-31 | Priority allocation: proposal and confirmation | FR-21 | Should | 16 | 0 | Done | Murat Bekzat |
+| B-32 | Automatic assignment to the least loaded technician | FR-23 | Should | 6 | 0 | Done | Murat Bekzat |
+| B-33 | Student accounts with one-time initial passwords | FR-24 | Should | 8 | 0 | Done | Murat Bekzat |
+| B-34 | Student: cancel own request before work starts | FR-25 | Should | 4 | 0 | Done | Murat Bekzat |
 | B-28 | QR stickers and scanner | FR-14 | Could | 10 | 0 | Done | Murat Bekzat |
 | B-29 | Reports and trends | FR-18 | Could | 10 | 0 | Done | Murat Bekzat |
 | B-30 | Russian, Kazakh and English interface | NFR-8 | Could | 12 | 0 | Done | Murat Bekzat |
@@ -46,7 +49,7 @@ The backlog below is the ordered list that is entered on the YouTrack board of t
 | Priority | Items | Estimate, h | Remaining, h |
 |---|---|---|---|
 | Must (MVP) | 19 | 175 | 41 |
-| Should | 9 | 82 | 8 |
+| Should | 12 | 100 | 8 |
 | Could | 3 | 32 | 0 |
 
 The remaining Must work (41 h) is compared with the available hours in [G-plan.md](G-plan.md).

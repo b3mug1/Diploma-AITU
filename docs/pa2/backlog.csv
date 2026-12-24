@@ -27,6 +27,9 @@ B-25,FR-17 CSV exports with formula protection,FR-17,Should,8,0,Done,Sandybaev D
 B-26,NFR-4 Load test on a PostgreSQL staging copy,NFR-4,Should,6,6,To do,Amanbek Nazarbek
 B-27,NFR-9 Daily backups and restore check,NFR-9,Should,8,2,"Done, restore drill on server",Amanbek Nazarbek
 B-31,FR-21 Priority allocation: proposal and confirmation,FR-21,Should,16,0,Done,Murat Bekzat
+B-32,FR-23 Automatic assignment to the least loaded technician,FR-23,Should,6,0,Done,Murat Bekzat
+B-33,FR-24 Student accounts with one-time initial passwords,FR-24,Should,8,0,Done,Murat Bekzat
+B-34,FR-25 Student: cancel own request before work starts,FR-25,Should,4,0,Done,Murat Bekzat
 B-28,FR-14 QR stickers and scanner,FR-14,Could,10,0,Done,Murat Bekzat
 B-29,FR-18 Reports and trends,FR-18,Could,10,0,Done,Murat Bekzat
 B-30,"NFR-8 Russian, Kazakh and English interface",NFR-8,Could,12,0,Done,Murat Bekzat

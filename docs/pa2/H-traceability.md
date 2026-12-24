@@ -26,6 +26,9 @@ One row per requirement of [A-srs.md](A-srs.md). Architecture components use the
 | FR-20 | B-01 | `app.api.auth`, `app.core.security` | TC-16 |
 | FR-21 | B-31 | `app.api.allocations`, `app.api.assignments`, `frontend` (AdminDashboard) | TC-33 |
 | FR-22 | B-18 | `app.api.insights` | TC-30 (planned for Sprint 1; the test is written together with the feature) |
+| FR-23 | B-32 | `app.api.repairs`, `app.services.activity` | TC-34 |
+| FR-24 | B-33 | `app.api.auth`, `app.core.security`, `frontend` (AdminDashboard) | TC-35 |
+| FR-25 | B-34 | `app.api.repairs`, `frontend` (StudentDashboard) | TC-36 |
 | NFR-1 | B-03 | `app.core.security` ★ | TC-20, TC-21 |
 | NFR-2 | B-04 | `app.core.security`, `caddy` (TLS) | TC-22 |
 | NFR-3 | B-05 | `app.core.security` | TC-23 |
@@ -45,7 +48,7 @@ One row per requirement of [A-srs.md](A-srs.md). Architecture components use the
 | Component | Requirements |
 |---|---|
 | `caddy` | NFR-2 |
-| `frontend` | FR-1, FR-2, FR-13, FR-14, FR-21, NFR-7, NFR-8 |
+| `frontend` | FR-1, FR-2, FR-13, FR-14, FR-21, FR-24, FR-25, NFR-7, NFR-8 |
 | `backend` / `app.main` | all requirements through its routers |
 | `migrate` | NFR-9, FR-10 |
 | `db` | FR-10, FR-15, NFR-4, NFR-6, NFR-9 |
