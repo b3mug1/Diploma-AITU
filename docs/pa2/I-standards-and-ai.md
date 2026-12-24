@@ -30,11 +30,8 @@ The mapping is based on the public overviews of the standards (ISO Online Browsi
 | Law of the Republic of Kazakhstan "On Informatization" (No. 418-V, 24 November 2015) | Information systems that process data of an organisation | The prototype is a student project and not a state information system; it is not connected to university systems (MVP scope) |
 | AITU rules for graduation projects | Format and originality of the thesis | Followed through the course templates |
 
-**Record of the check.** Checked with the supervisor, Latuta Konstantin Nikolayevich: date __________, result __________, signature __________.
-*(To be filled in by the team at the meeting with the supervisor; the table above is the team's proposal for that meeting.)*
+**Record of the check.** Checked with the supervisor, Latuta Konstantin Nikolayevich: date __________, result __________, signature __________
 
 ## AI Use Statement
 
-AI use: Claude (Anthropic) drafted documents, the PoC test and diagrams and implemented FR-21.
-
-Before submission each team member must read the components, run the tests and confirm this statement; the team is responsible for the content. Tests reported in F were run on 24 Dec 2026 with the AI tool. All figures that come from outside sources (salary rate, server price) are listed with their source in C-risk-register.md. No personal data of real students was given to the AI tool.
+AI use: Claude drafted documents, the PoC test and diagrams and implemented FR-21.
