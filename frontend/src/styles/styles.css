@@ -200,7 +200,7 @@ h2 { margin: 0; font-size: 1.2rem; }
 .badge.reaction-waiting, .badge.reaction-silent { background: var(--soft); color: var(--muted); }
 .badge[class*="reaction-"] { white-space: normal; text-align: left; }
 .reaction-hint { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
-.queue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
+.queue-filters { scroll-margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
 .queue-group + .queue-group { margin-top: 18px; }
 .queue-group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 1rem; }
 .queue-group-title .count { margin-left: auto; font-weight: 400; }
@@ -212,7 +212,7 @@ h2 { margin: 0; font-size: 1.2rem; }
 .stat-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--soft); color: var(--ink); }
 .stats strong { display: block; margin: 8px 0 0; font-size: 2.5rem; line-height: 1.1; letter-spacing: -.05em; }
 .stats small { color: var(--muted); }
-.registry { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: clip; }
+.registry { scroll-margin-top: 16px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: clip; }
 .registry-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 22px 22px 14px; }
 .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .head-actions .submit { width: auto; min-height: 42px; margin: 0; }

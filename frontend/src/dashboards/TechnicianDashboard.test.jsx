@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TechnicianDashboard, adminContactHref, studentReaction } from './TechnicianDashboard';
 import { listAll, request } from '../api/api';
@@ -272,5 +272,24 @@ describe('TechnicianDashboard', () => {
     const order = [...document.querySelectorAll('.workflow-description')].map((node) => node.textContent);
     // Zone "Z" comes before zone "A": it holds the most urgent request.
     expect(order).toEqual(['Came back', 'Fresh request', 'Working on it', 'Done earlier']);
+  });
+
+  it('brings the waiting requests into view from the attention panel', async () => {
+    const scrolled = [];
+    Element.prototype.scrollIntoView = function scrollIntoView() { scrolled.push(this.className); };
+    onTestFinished(() => { delete Element.prototype.scrollIntoView; });
+    const base = { locker_id: 3, resolution: null, created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-10T10:00:00Z' };
+    listAll.mockResolvedValue([
+      { ...base, id: 1, description: 'Working on it', status: 'in_progress' },
+      { ...base, id: 2, description: 'Fresh request', status: 'assigned' },
+    ]);
+    request.mockResolvedValue({ id: 3, locker_number: 'Z-12', block: 'Z', floor: 9, status: 'maintenance' });
+    render(<TechnicianDashboard user={techUser} onLogout={vi.fn()} loggingOut={false} />);
+    const panel = await screen.findByRole('region', { name: 'Требует внимания' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск по очереди' }), { target: { value: 'Working' } });
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Показать' }));
+    expect([...document.querySelectorAll('.workflow-description')].map((node) => node.textContent)).toEqual(['Fresh request']);
+    expect(scrolled).toEqual(['queue-filters']);
   });
 });

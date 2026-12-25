@@ -3,7 +3,7 @@ import { listAll, request } from '../api/api';
 import { DashboardShell, EmptyState, Feedback, formatDate, StatusBadge } from '../layout/DashboardShell';
 import { Donut } from '../ui/Donut';
 import { RepairProgress, statusColors } from '../ui/locker';
-import { CountUp, useReveal, useSkeleton } from '../ui/motion';
+import { CountUp, useReveal, useScrollIntoView, useSkeleton } from '../ui/motion';
 import { Icon } from '../ui/Icon';
 import { CardsSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
@@ -88,6 +88,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
   const [search, setSearch] = useState('');
   const skeleton = useSkeleton(loading);
   const page = useReveal(`${tab}-${skeleton}`);
+  const [queue, revealQueue] = useScrollIntoView();
 
   // After a write, pass the lockers already on screen so only new ones are requested.
   async function load(known = {}) {
@@ -218,7 +219,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
       {!skeleton && <AttentionPanel items={[
         { id: 'returned', tone: 'bad', count: returnedCount, title: t('Студенты вернули заявки'), detail: t('После ремонта проблема осталась. Эти заявки в начале очереди.') },
         { id: 'new', tone: 'warn', count: newCount, title: t('Новые заявки ждут начала работы'),
-          actions: [{ label: t('Показать'), onClick: () => setStatusTab('waiting') }] },
+          actions: [{ label: t('Показать'), onClick: () => { setSearch(''); setStatusTab('waiting'); revealQueue(); } }] },
       ]} />}
       <section className="stats technician-stats" aria-label={t('Сводка заявок')}>
         <article data-reveal><div className="stat-label">{t('Всего назначено')}<span className="stat-icon"><Icon name="repairs" /></span></div><strong>{skeleton ? '—' : <CountUp value={repairs.length} />}</strong><small>{t('Заявки в вашей очереди')}</small></article>
@@ -226,7 +227,7 @@ export function TechnicianDashboard({ user, onLogout, loggingOut, adminContact =
       </section>
       <div className="content-toolbar"><span>{loading ? t('Загружаем…') : t('Показаны заявки, назначенные вашей учётной записи.')}</span><button className="secondary" disabled={loading || busy} onClick={() => load()}><Icon name="refresh" size={16} />{t('Обновить')}</button></div>
 
-      <div className="queue-filters">
+      <div className="queue-filters" ref={queue}>
         <div className="segmented" role="group" aria-label={t('Фильтр по статусу')}>
           {queueTabs.map((item) => <button type="button" key={item.id} aria-pressed={statusTab === item.id} onClick={() => setStatusTab(item.id)}>{t(item.label)}</button>)}
         </div>

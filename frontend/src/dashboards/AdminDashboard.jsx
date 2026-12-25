@@ -6,7 +6,7 @@ import { Donut } from '../ui/Donut';
 import { Icon } from '../ui/Icon';
 import { lockerCapacity, statusColors } from '../ui/locker';
 import { LockerMap } from '../ui/LockerMap';
-import { CountUp, useSkeleton } from '../ui/motion';
+import { CountUp, useScrollIntoView, useSkeleton } from '../ui/motion';
 import { CardsSkeleton, TableSkeleton } from '../ui/Skeleton';
 import { serverText, t } from '../i18n/i18n';
 import { useRouteTab } from '../routing';
@@ -134,6 +134,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
   const [selected, setSelected] = useState([]);
   const [view, setView] = useState('table');
   const [page, setPage] = useState(1);
+  const [registry, revealRegistry] = useScrollIntoView();
 
   useEffect(() => { setSearch(scannedSearch.current); scannedSearch.current = ''; setSelected([]); }, [tab]);
   useEffect(() => { setPage(1); }, [tab, search, lockerFilter]);
@@ -405,6 +406,14 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
     setNotice(t('Найден шкафчик {code}', { code: found.locker_number }));
   }
 
+  // The registry sits below the summary and the charts, so filtering it alone looks like nothing happened.
+  function showLockers(status) {
+    setView('table');
+    setSearch('');
+    setLockerFilter(status);
+    revealRegistry();
+  }
+
   const title = t(tabs.find((item) => item.id === tab)?.label || t('Шкафчики'));
   const showMap = tab === 'lockers' && view === 'map';
   const places = data.lockers.reduce((sum, item) => sum + lockerCapacity(item.locker_type), 0);
@@ -443,9 +452,9 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
           title: t('Просроченные назначения'), detail: t('Срок пользования шкафчиком истёк.'),
           actions: [{ label: t('Посмотреть'), onClick: () => setTab('assignments') }] },
         { id: 'maintenance', tone: 'info', count: countBy(data.lockers, 'maintenance'),
-          title: t('Шкафчики на ремонте'), actions: [{ label: t('Показать'), onClick: () => { setView('table'); setLockerFilter('maintenance'); } }] },
+          title: t('Шкафчики на ремонте'), actions: [{ label: t('Показать'), onClick: () => showLockers('maintenance') }] },
         { id: 'out-of-service', tone: 'info', count: countBy(data.lockers, 'out_of_service'),
-          title: t('Недоступные шкафчики'), actions: [{ label: t('Показать'), onClick: () => { setView('table'); setLockerFilter('out_of_service'); } }] },
+          title: t('Недоступные шкафчики'), actions: [{ label: t('Показать'), onClick: () => showLockers('out_of_service') }] },
       ]} />}
 
       {tab === 'lockers' && <section className="stats" aria-label={t('Сводка реестра')}>
@@ -467,7 +476,7 @@ export function AdminDashboard({ user, onLogout, loggingOut }) {
 
       <Feedback error={error} notice={notice} />
 
-      <section className="registry" data-reveal>
+      <section className="registry" ref={registry} data-reveal>
         <div className="registry-head">
           <div><h2>{title}</h2><p>{t('Данные обновляются из защищённого API.')}</p></div>
           <div className="head-actions">

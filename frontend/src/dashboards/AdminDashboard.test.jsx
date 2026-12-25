@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminDashboard } from './AdminDashboard';
@@ -543,6 +543,32 @@ describe('AdminDashboard', () => {
     expect(window.location.pathname).toBe('/repairs');
     const rows = await screen.findAllByRole('row');
     expect(within(rows[1]).getByText('#4')).toBeTruthy();
+  });
+
+  it('brings the filtered registry into view from the attention panel', async () => {
+    const user = userEvent.setup();
+    const scrolled = [];
+    Element.prototype.scrollIntoView = function scrollIntoView() { scrolled.push(this.className); };
+    onTestFinished(() => { delete Element.prototype.scrollIntoView; });
+    mockInitialLists({
+      lockers: [
+        { id: 1, locker_number: 'A-01', location: 'Floor 1', status: 'available' },
+        { id: 2, locker_number: 'A-02', location: 'Floor 1', status: 'maintenance' },
+      ],
+    });
+    render(<AdminDashboard user={adminUser} onLogout={vi.fn()} loggingOut={false} />);
+    const panel = await screen.findByRole('region', { name: 'Требует внимания' });
+    await user.type(screen.getByRole('textbox', { name: 'Поиск' }), 'A-01');
+    expect(scrolled).toEqual([]);
+
+    await user.click(within(panel).getByRole('button', { name: 'Показать' }));
+    // A leftover search must not hide the lockers the panel has just counted.
+    expect(screen.getByText('A-02')).toBeTruthy();
+    expect(screen.queryByText('A-01')).toBeNull();
+    expect(scrolled).toEqual(['registry']);
+
+    await user.click(within(panel).getByRole('button', { name: 'Показать' }));
+    expect(scrolled).toEqual(['registry', 'registry']);
   });
 
   it('says all is well when nothing needs the admin', async () => {

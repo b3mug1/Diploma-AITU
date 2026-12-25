@@ -27,6 +27,17 @@ export function useReveal(key) {
   return ref;
 }
 
+/** Returns [ref, reveal]: reveal() scrolls the element with the ref to the top of the screen after the current update renders. */
+export function useScrollIntoView() {
+  const ref = useRef(null);
+  const [calls, setCalls] = useState(0);
+  useEffect(() => {
+    // The test runner has no scrollIntoView.
+    if (calls) ref.current?.scrollIntoView?.({ behavior: motionEnabled() ? 'smooth' : 'auto', block: 'start' });
+  }, [calls]);
+  return [ref, () => setCalls((count) => count + 1)];
+}
+
 /** True while loading, and for a short moment on first mount so the skeleton does not just flash. */
 export function useSkeleton(loading, minimum = 650) {
   const [holding, setHolding] = useState(motionEnabled);
